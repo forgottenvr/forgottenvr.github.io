@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Elements of the Forgotten VR</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#120a26">
+<style>
+  :root { --bg:#0c0720; --panel:#1b1238; --line:#4b3a86; --text:#f3eefe; --muted:#b9acd9; --gold:#ffcd3c; --purple:#aa78ff; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; overflow:hidden; }
+  #game { position:fixed; inset:0; }
+  #menu { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:radial-gradient(ellipse at 50% 30%, #2a1660 0%, #0c0720 70%); z-index:5; overflow:auto; padding:24px; }
+  .card { width:min(560px, 100%); background:rgba(27,18,56,.92); border:2px solid var(--line); border-radius:20px; padding:28px; box-shadow:0 0 60px rgba(170,120,255,.25); }
+  h1 { margin:0 0 4px; font-size:34px; letter-spacing:.5px; text-align:center; }
+  h1 span { color:var(--gold); }
+  .sub { text-align:center; color:var(--muted); margin:0 0 22px; }
+  .row { display:flex; gap:10px; margin:10px 0; align-items:center; }
+  .row > * { flex:1; }
+  button { font:inherit; font-weight:700; font-size:20px; padding:16px; border-radius:14px; border:2px solid var(--line); background:#2c1d5c; color:var(--text); cursor:pointer; }
+  button:hover { border-color:var(--purple); }
+  button.main { background:linear-gradient(180deg,#8a4dff,#5b25d6); border-color:#b892ff; }
+  button.gold { background:linear-gradient(180deg,#ffcd3c,#e09a00); color:#2a1700; border-color:#ffe08a; }
+  button.small { font-size:15px; padding:10px; flex:0 0 auto; }
+  input { font:inherit; font-size:22px; padding:14px; border-radius:14px; border:2px solid var(--line); background:#120a26; color:var(--text); text-transform:uppercase; letter-spacing:4px; text-align:center; }
+  .name { font-size:20px; text-align:center; padding:12px; border-radius:14px; background:#120a26; border:2px solid var(--line); }
+  .note { color:var(--muted); font-size:14px; text-align:center; margin-top:14px; line-height:1.45; }
+  #status { min-height:24px; text-align:center; color:var(--gold); margin-top:12px; font-weight:600; }
+  #lobby { display:none; }
+  .code { font-size:44px; font-weight:800; letter-spacing:10px; text-align:center; color:var(--gold); margin:6px 0 2px; }
+  #hud { position:fixed; left:12px; bottom:12px; z-index:3; font-size:14px; color:#fff; text-shadow:0 1px 3px #000; pointer-events:none; display:none; line-height:1.5; }
+  #cross { position:fixed; left:50%; top:50%; width:8px; height:8px; margin:-4px; border-radius:50%; background:#fff; opacity:.7; z-index:3; display:none; pointer-events:none; }
+  #hurt { position:fixed; inset:0; pointer-events:none; z-index:2; box-shadow:inset 0 0 120px rgba(255,0,0,0); transition:box-shadow .25s; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="game"></div>
+<div id="hurt"></div>
+<div id="cross"></div>
+<div id="hud"></div>
+
+<div id="menu">
+  <div class="card">
+    <h1>Elements of the <span>Forgotten</span></h1>
+    <p class="sub">VR edition · Game idea and design by Greyson</p>
+
+    <div id="start">
+      <div class="row">
+        <div class="name" id="playerName">Player</div>
+        <button class="small" id="reroll" title="New name">🎲 New name</button>
+      </div>
+      <div class="row"><button class="main" id="btnPublic">🌍 Play public lobby</button></div>
+      <div class="row"><button id="btnHost">👥 Make a friends room</button></div>
+      <div class="row">
+        <input id="codeInput" maxlength="4" placeholder="CODE" autocomplete="off">
+        <button id="btnJoin">Join friends room</button>
+      </div>
+      <div class="row"><button id="btnSolo">🎮 Play solo</button></div>
+      <div id="status"></div>
+      <p class="note">Voice chat is only in friends rooms. Public lobbies are play-only.<br>
+        Tap a player's name tag to mute them. Your mic button is on your left wrist.</p>
+      <div class="row" id="adminRow">
+        <input id="adminInput" maxlength="12" placeholder="ADMIN CODE" autocomplete="off" style="font-size:16px;letter-spacing:2px">
+        <button class="small" id="btnAdmin">🔑 Unlock</button>
+      </div>
+      <div id="adminBadge" class="note" style="display:none;color:#ffcd3c;font-weight:700">👑 Admin unlocked on this headset</div>
+    </div>
+
+    <div id="lobby">
+      <div class="sub" id="lobbyTitle">Friends room</div>
+      <div class="code" id="lobbyCode"></div>
+      <p class="sub" id="lobbyNote">Tell your friends this code.</p>
+      <div class="row"><button class="gold" id="btnVR">🥽 Enter VR</button></div>
+      <div class="row"><button id="btnScreen">🖥️ Play on screen</button></div>
+      <p class="note">On screen: WASD to move, mouse to look, click = power 1, right click = power 2,<br>
+        E = power 3, T = Titan, Z = creature (Space flies up), M = mute mic, P = admin panel.</p>
+    </div>
+  </div>
+</div>
+
+<script src="vendor/peerjs.min.js"></script>
+<script type="module" src="js/game.js"></script>
+</body>
+</html>
