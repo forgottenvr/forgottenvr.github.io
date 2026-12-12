@@ -1825,7 +1825,7 @@ window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 renderer.domElement.addEventListener('mousedown', (e) => {
   if (!desktopMode) return;
   if (document.pointerLockElement !== renderer.domElement) {
-    renderer.domElement.requestPointerLock?.();
+    try { renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); } catch (e) {}
     return;
   }
   const o = headWorld().add(new V3(0, -0.2, 0));
@@ -2023,7 +2023,7 @@ $('btnScreen').onclick = () => {
   $('menu').style.display = 'none';
   $('hud').style.display = 'block';
   $('cross').style.display = 'block';
-  renderer.domElement.requestPointerLock?.();
+  try { renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); } catch (e) {}
   toast('Click to look around. Tab = menu', 3);
 };
 // for automated tests
