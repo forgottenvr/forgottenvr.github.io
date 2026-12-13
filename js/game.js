@@ -23,6 +23,8 @@ const TUNE = {
   flapSpeed: 1.8,       // creature form: both hands moving down this fast = flap up
   armRunBoost: 2.4,     // arm-run top speed = walk speed x this (was 1.3)
   armRunBoss: 3.4,      // ...and for Greyson (admin), a lot faster
+  jumpSpeed: 6.5,       // jump: how fast you leave the ground (6.5 = about 1.2 m high)
+  hopSpeed: 1.4,        // hop to jump: how fast (m/s) your head has to go up for a real hop to count
 };
 const ADMIN_HASH = '9c8867a76510ac71d6b25d3b3091aa0d90d3871f1207416053b6b49aa8c69f91';
 const PEER_PREFIX = 'eotf-gv-';
@@ -817,6 +819,7 @@ function sfx(kind) {
       zap: ['square', 1200, 120, 0.25, 0.14],
       wave: ['triangle', 220, 60, 1.4, 0.22],
       void: ['sine', 300, 40, 2.6, 0.25],
+      jump: ['triangle', 260, 620, 0.18, 0.13],
     }[kind] || ['sine', 440, 440, 0.1, 0.1];
     osc.type = set[0];
     osc.frequency.setValueAtTime(set[1], t);
@@ -899,12 +902,14 @@ for (let i = 0; i < 2; i++) {
   rig.add(grip, ray);
   grip.addEventListener('connected', (e) => {
     const side = e.data.handedness === 'left' ? 'left' : 'right';
-    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 12), handMat[side]);
-    const glove = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.04, 0.12), mat(0x24183f));
-    glove.position.z = 0.03;
-    orb.position.z = -0.02;
-    grip.add(orb, glove);
-    hands[side] = { grip, ray, source: e.data, orb, glove, local: new V3(), last: null, vel: new V3(), btn: [] };
+    // v5: a real gloved hand with fingers that curl, plus a soft glow in your core's color
+    const model = makeHandModel(side, handMat[side], true);
+    const orb = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: coreInfo().color, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }));
+    orb.scale.setScalar(0.17);
+    orb.position.set(0, 0.03, 0);
+    const glove = model.g;
+    grip.add(glove, orb);
+    hands[side] = { grip, ray, source: e.data, orb, glove, model, local: new V3(), last: null, vel: new V3(), btn: [] };
     if (side === 'left') grip.add(wrist.mesh);
   });
   grip.addEventListener('disconnected', (e) => {
@@ -921,12 +926,220 @@ function setHandColor() {
   for (const side of ['left', 'right']) {
     handMat[side].color.set(coreInfo().color);
     handMat[side].emissive.set(coreInfo().color);
+    if (hands[side] && hands[side].orb.isSprite) hands[side].orb.material.color.set(coreInfo().color);
   }
 }
 function buzz(side, strength = 0.6, ms = 60) {
   const h = hands[side];
   const act = h && h.source && h.source.gamepad && h.source.gamepad.hapticActuators && h.source.gamepad.hapticActuators[0];
   if (act && act.pulse) act.pulse(strength, ms).catch(() => {});
+}
+// ============================================================ arms (12/12 night, v5): real arms with shoulders and elbows,
+// hands with fingers that curl when you squeeze, and smooth arm motion on other players.
+// Grip space (WebXR): origin in the middle of the curled fingers, -Z toward the thumb, +Y back toward the arm,
+// the back of the right hand faces +X (the left hand's faces -X).
+const ARM = { upper: 0.29, fore: 0.27, shoulder: 0.18, neck: 0.24, wrist: 0.085 };
+const _Y = new V3(0, 1, 0);
+const _ik1 = new V3();
+const _ik2 = new V3();
+const _lm = new V3();
+function limbGeo(r0, r1) {
+  const g = new THREE.CylinderGeometry(r1, r0, 1, 12, 1);
+  g.translate(0, 0.5, 0);
+  return g;
+}
+// stretch a limb (made 1 long along +Y) from point a to point b
+function placeLimb(mesh, a, b, thick = 1) {
+  _lm.subVectors(b, a);
+  const len = _lm.length() || 1e-4;
+  mesh.position.copy(a);
+  mesh.quaternion.setFromUnitVectors(_Y, _lm.divideScalar(len));
+  mesh.scale.set(thick, len, thick);
+}
+// two-bone arm/leg: where the elbow (or knee) goes, bending toward the pole direction
+function solveJoint(S, W, a, b, pole, out) {
+  const dir = _ik1.subVectors(W, S);
+  const dist = dir.length() || 1e-4;
+  dir.divideScalar(dist);
+  const d = clamp(dist, Math.abs(a - b) + 1e-3, a + b - 1e-3);
+  const x = (a * a - b * b + d * d) / (2 * d);
+  const h = Math.sqrt(Math.max(0, a * a - x * x));
+  const pp = _ik2.copy(pole).addScaledVector(dir, -pole.dot(dir));
+  if (pp.lengthSq() < 1e-8) pp.set(0, -1, 0);
+  pp.normalize();
+  return out.copy(S).addScaledVector(dir, x * Math.min(1, dist / d)).addScaledVector(pp, h);
+}
+const suitMat = new THREE.MeshStandardMaterial({ color: 0x2c1d5c, roughness: 0.72, metalness: 0.05 });
+const gloveMat = new THREE.MeshStandardMaterial({ color: 0x1c1430, roughness: 0.5, metalness: 0.2 });
+const skinMat = new THREE.MeshStandardMaterial({ color: 0xf0d6b8, roughness: 0.65 });
+const bootMat = new THREE.MeshStandardMaterial({ color: 0x15101f, roughness: 0.6, metalness: 0.1 });
+const fingerGeos = {};
+function fingerGeo(r, len, alongZ) {
+  const k = r + ',' + len + ',' + alongZ;
+  if (!fingerGeos[k]) {
+    const g = new THREE.CapsuleGeometry(r, Math.max(0.001, len - 2 * r), 3, 8);
+    g.translate(0, -len / 2, 0);
+    if (alongZ) g.rotateX(Math.PI / 2); // -Y -> -Z
+    fingerGeos[k] = g;
+  }
+  return fingerGeos[k];
+}
+// a gloved hand. full = 5 jointed fingers (your own hands); otherwise a lighter mitten (other players)
+function makeHandModel(side, glowM, full) {
+  const s = side === 'left' ? -1 : 1;
+  const g = new THREE.Group();
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), gloveMat);
+  palm.scale.set(0.02, 0.052, 0.044);
+  palm.position.set(s * 0.02, 0.046, 0);
+  const knuck = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.012, 0.074), glowM);
+  knuck.position.set(s * 0.039, 0.012, 0);
+  const gem = new THREE.Mesh(new THREE.SphereGeometry(0.015, 12, 8), glowM);
+  gem.position.set(s * 0.04, 0.052, 0);
+  g.add(palm, knuck);
+  if (!full) {
+    // (other players' hands get the gem and a glowing cuff; your own hands glow instead, fewer pieces for the Quest)
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.005, 6, 18), glowM);
+    cuff.position.set(s * 0.012, 0.096, 0);
+    cuff.rotation.x = Math.PI / 2;
+    g.add(gem, cuff);
+  }
+  const fingers = [];
+  if (full) {
+    // index finger on its own (trigger); middle, ring and pinky curl together (grip), so they share one joint
+    const F = [{ zs: [-0.029], l1: 0.044, l2: [0.032], index: true }, { zs: [-0.01, 0.01, 0.029], l1: 0.045, l2: [0.034, 0.032, 0.026], index: false }];
+    for (const f of F) {
+      const seg = (r, lens) => mergeGeometries(f.zs.map((z, i) => fingerGeo(r, lens[i] !== undefined ? lens[i] : lens[0]).clone().translate(0, 0, z)));
+      const p1 = new THREE.Group();
+      p1.position.set(s * 0.026, 0.004, 0);
+      p1.add(new THREE.Mesh(seg(0.0095, f.zs.map(() => f.l1)), gloveMat));
+      const p2 = new THREE.Group();
+      p2.position.y = -f.l1 + 0.004;
+      p2.add(new THREE.Mesh(seg(0.0088, f.l2), gloveMat));
+      p1.add(p2);
+      g.add(p1);
+      fingers.push({ p1, p2, index: f.index });
+    }
+  } else {
+    const p1 = new THREE.Group();
+    p1.position.set(s * 0.026, 0.004, 0);
+    const b1 = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.044, 0.076), gloveMat);
+    b1.position.y = -0.022;
+    p1.add(b1);
+    const p2 = new THREE.Group();
+    p2.position.y = -0.042;
+    const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.034, 0.072), gloveMat);
+    b2.position.y = -0.017;
+    p2.add(b2);
+    p1.add(p2);
+    g.add(p1);
+    fingers.push({ p1, p2, index: false });
+  }
+  const thumb = new THREE.Group();
+  thumb.position.set(s * 0.004, 0.05, -0.04);
+  thumb.add(new THREE.Mesh(fingerGeo(0.011, 0.04, true), gloveMat));
+  const t2 = new THREE.Group();
+  t2.position.z = -0.036;
+  t2.add(new THREE.Mesh(fingerGeo(0.0098, 0.03, true), gloveMat));
+  thumb.add(t2);
+  g.add(thumb);
+  return { g, s, fingers, thumb, t2, gem, curl: { i: 0.2, g: 0.25, t: 0.2 } };
+}
+// curl the fingers: i = index (trigger), g = the other three (grip), t = thumb (resting on a button)
+function setCurl(hm, i, gr, th) {
+  const s = hm.s;
+  for (const f of hm.fingers) {
+    const c = f.index ? i : gr;
+    f.p1.rotation.z = -s * (0.15 + c * 1.35);
+    f.p2.rotation.z = -s * (0.1 + c * 1.55);
+  }
+  hm.thumb.rotation.set(-0.25 - th * 0.35, s * (0.25 + th * 0.85), 0);
+  hm.t2.rotation.y = s * (0.1 + th * 0.7);
+}
+// ---------- your own arms in VR (shoulder -> elbow -> wrist), drawn in the play space so they scale with Titan form
+const fpArms = new THREE.Group();
+rig.add(fpArms);
+const fpArm = {};
+for (const side of ['left', 'right']) {
+  const upper = new THREE.Mesh(limbGeo(0.047, 0.041), suitMat);
+  const fore = new THREE.Mesh(limbGeo(0.041, 0.033), suitMat);
+  const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.043, 12, 8), suitMat);
+  fpArms.add(upper, fore, elbow);
+  fpArm[side] = { s: side === 'left' ? -1 : 1, upper, fore, elbow, el: new V3(), sh: new V3(), wr: new V3(), ready: false };
+}
+fpArms.visible = false;
+let fpBodyYaw = null;
+const _fq = new THREE.Quaternion();
+const _fe = new THREE.Euler();
+function updateMyArms(dt) {
+  fpArms.visible = renderer.xr.isPresenting && !!(hands.left || hands.right);
+  if (!fpArms.visible) return;
+  // shoulders turn with your head, but lag a little like a real body
+  _fe.setFromQuaternion(camera.quaternion, 'YXZ');
+  const headYaw = _fe.y;
+  if (fpBodyYaw === null) fpBodyYaw = headYaw;
+  let d = Math.atan2(Math.sin(headYaw - fpBodyYaw), Math.cos(headYaw - fpBodyYaw));
+  if (Math.abs(d) > 0.7) { fpBodyYaw += d - Math.sign(d) * 0.7; d = Math.sign(d) * 0.7; }
+  fpBodyYaw += d * Math.min(1, dt * (G.swing > 0.1 ? 6 : 1.8));
+  _fq.setFromAxisAngle(_Y, fpBodyYaw);
+  const neck = camera.position.clone().add(new V3(0, -ARM.neck, 0.07).applyQuaternion(_fq));
+  const k = 1 - Math.exp(-dt * 30);
+  for (const side of ['left', 'right']) {
+    const A = fpArm[side];
+    const h = hands[side];
+    A.upper.visible = A.fore.visible = A.elbow.visible = !!h;
+    if (!h) { A.ready = false; continue; }
+    A.sh.copy(neck).add(new V3(A.s * ARM.shoulder, -0.03, 0).applyQuaternion(_fq));
+    A.wr.set(0, ARM.wrist, 0).applyQuaternion(h.grip.quaternion).add(h.grip.position);
+    const pole = new V3(A.s * 0.3, -1, 0.85).applyQuaternion(_fq);
+    const el = solveJoint(A.sh, A.wr, ARM.upper, ARM.fore, pole, new V3());
+    if (!A.ready) { A.el.copy(el); A.ready = true; } else A.el.lerp(el, k);
+    placeLimb(A.upper, A.sh, A.el);
+    placeLimb(A.fore, A.el, A.wr);
+    A.elbow.position.copy(A.el);
+    // fingers follow the trigger and grip
+    if (h.model) {
+      const gp = h.source && h.source.gamepad;
+      const b = gp ? gp.buttons : [];
+      const val = (n) => (b[n] ? (b[n].value || (b[n].pressed ? 1 : 0)) : 0);
+      const thumbDown = [3, 4, 5].some((n) => b[n] && (b[n].touched || b[n].pressed)) ? 1 : 0;
+      const c = h.model.curl;
+      const kk = Math.min(1, dt * 22);
+      c.i += ((gp ? val(0) : 0.25) - c.i) * kk;
+      c.g += ((gp ? Math.max(val(1), 0.15) : 0.3) - c.g) * kk;
+      c.t += ((gp ? thumbDown : 0.3) - c.t) * kk;
+      setCurl(h.model, c.i, c.g, c.t);
+    }
+  }
+}
+// what other players see of your hands: where each hand is pointing and how your fingers are curled
+function myHandPose(side) {
+  const h = hands[side];
+  if (h) {
+    const q = h.grip.getWorldQuaternion(new THREE.Quaternion());
+    const c = h.model ? h.model.curl : { i: 0.2, g: 0.25, t: 0.2 };
+    return { q, c };
+  }
+  // on a computer: fists at your sides, knuckles forward
+  const yawQ = new THREE.Quaternion().setFromAxisAngle(_Y, rig.rotation.y);
+  const f = new V3(0, 0, -1).applyQuaternion(yawQ);
+  const X = new V3(0, 1, 0).cross(f).negate();
+  const Yb = f.clone().negate();
+  const Z = new V3(0, -1, 0);
+  const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Yb, Z));
+  return { q, c: { i: 0.85, g: 0.85, t: 0.6 } };
+}
+
+// ============================================================ jumping (12/12 night, v5)
+// Thumbstick click (either hand), or hop for real with the headset on (Settings > Hop to jump), or Space on a computer.
+function tryJump() {
+  const t = now();
+  if (!me.grounded || me.flying || t < me.deadUntil || t - (me.lastJump || 0) < 0.35) return;
+  me.lastJump = t;
+  const titanJump = t < me.titanUntil && coreInfo().titan && coreInfo().titan.passive === 'Jump';
+  me.vy = TUNE.jumpSpeed * Math.sqrt(me.scale) * (titanJump ? 1.6 : 1) * (me.admin ? 1.15 : 1);
+  me.grounded = false;
+  sfx('jump');
+  buzzBoth(0.25, 40);
 }
 
 // ============================================================ wrist menu (left wrist; poke with right hand)
@@ -978,6 +1191,7 @@ function pageButtons() {
       return btns([
         { t: me.handPowers ? 'HAND POWERS: ON' : 'HAND POWERS: OFF', go: () => { me.handPowers = !me.handPowers; menu('settings'); } },
         { t: me.armRun ? 'ARM RUN: ON' : 'ARM RUN: OFF', go: () => { me.armRun = !me.armRun; menu('settings'); } },
+        { t: save.hop !== false ? '🦘 HOP TO JUMP: ON' : '🦘 HOP TO JUMP: OFF', go: () => { save.hop = save.hop === false; persist(); menu('settings'); } },
         { t: inFriends ? (me.mic ? '🎤 MIC: ON' : '🔇 MIC: OFF') : 'NO VOICE HERE', go: () => { if (inFriends) setMic(!me.mic); menu('settings'); } },
         { t: music.on ? '🎵 MUSIC: ON' : '🎵 MUSIC: OFF', go: () => { music.on = !music.on; save.music = music.on; persist(); if (!music.on) music.set(null); menu('settings'); } },
         { t: save.amb !== false ? '🌿 NATURE: ON' : '🌿 NATURE: OFF', go: () => { save.amb = save.amb === false; persist(); menu('settings'); } },
@@ -1557,7 +1771,17 @@ function updateBossVisual(e, dt, t) {
   const B = v.B;
   const root = e.mesh;
   const p = root.position;
-  const moved = Math.hypot(p.x - v.lastPos.x, p.z - v.lastPos.z);
+  // leap arc (v5)
+  let leapK = -1;
+  if (v.leap) {
+    const k = (t - v.leap.t0) / v.leap.dur;
+    if (k < 1.2 && e.alive) {
+      const q = mobArc(v.leap, k);
+      p.set(q.x, q.y, q.z);
+      leapK = clamp(k, 0, 1);
+    } else v.leap = null;
+  }
+  const moved = leapK >= 0 ? 0 : Math.hypot(p.x - v.lastPos.x, p.z - v.lastPos.z);
   v.lastPos.copy(p);
   v.speed += (moved / Math.max(dt, 1e-3) - v.speed) * Math.min(1, dt * 5);
   const walking = e.alive && v.speed > 0.35;
@@ -1600,6 +1824,8 @@ function updateBossVisual(e, dt, t) {
     else if (a.k === 'slam') { lean = k < 0.3 ? THREE.MathUtils.lerp(-0.3, 0.4, k / 0.3) : 0.4 * (1 - (k - 0.3) / 0.7); }
     else if (a.k === 'ult') { lean = -0.4 * Math.sin(Math.min(1, k * 1.25) * Math.PI / 2); lift += 1.8 * big * Math.sin(k * Math.PI * 0.5); glow += 2 * k; sx = sy = 1 + 0.06 * k; }
     else if (a.k === 'release') { lean = 0.32 * (1 - k); lift += 1.8 * big * (1 - easeOut(k)); glow += 2 * (1 - k); }
+    else if (a.k === 'crouch') { const c = Math.sin(Math.min(1, k * 1.4) * Math.PI / 2); sy = 1 - 0.13 * c; sx = 1 + 0.06 * c; lean = 0.18 * c; lift -= 0.35 * big * c; glow += c; wob = Math.sin(t * 30) * 0.02 * c; }
+    else if (a.k === 'leap') { sy = k < 0.15 ? 1.1 : 1 - 0.04 * Math.sin(k * Math.PI); sx = k < 0.15 ? 0.95 : 1; lean = k < 0.5 ? -0.25 * Math.sin(k * Math.PI * 2) : 0.3 * Math.sin((k - 0.5) * Math.PI * 2); glow += 1; }
     else if (a.k === 'roar') { const w = Math.sin(k * Math.PI); sx = sy = 1 + 0.1 * w; lean = -0.22 * w; wob = Math.sin(t * 34) * 0.06 * w; glow += 3 * w; }
     else if (a.k === 'die') {
       v.u.uDis.value = k;
@@ -1637,7 +1863,8 @@ function updateBossVisual(e, dt, t) {
   v.body.rotation.set(lean, wob, roll);
   v.body.position.y = lift;
   v.body.scale.set(sx, sy, sx);
-  v.shadow.material.opacity = clamp(1 - Math.max(0, lift) / (B.h * 0.6), 0.2, 1);
+  v.shadow.position.y = 0.03 - p.y;
+  v.shadow.material.opacity = clamp(1 - Math.max(0, lift + p.y) / (B.h * 0.6), 0.2, 1);
   // hit flash and rage glow
   e.flash = e.flash || 0;
   const g = e.flash > 0 ? 0.7 : glow * 0.22;
@@ -1738,7 +1965,7 @@ function spawnBoss(type, x, z, opts = {}) {
   const e = addEnemy({
     id: 'b' + enemySeq++, kind: 'boss', type, x, y: 0, z, hx: x, hz: z, hp: B.hp, maxHp: B.hp, alive: true, respawnAt: 0,
     reward: B.reward, summoned: !!opts.summoned, raid: !!opts.raid, rage: false, engaged: false, face: 0,
-    state: 'idle', stateUntil: 0, nextProj: t + 3, nextSlam: t + 2, nextUlt: t + 14, ultIx: 0, hitters: new Set(),
+    state: 'idle', stateUntil: 0, nextProj: t + 3, nextSlam: t + 2, nextUlt: t + 14, nextLeap: t + 9, ultIx: 0, hitters: new Set(),
   });
   if (opts.rise) {
     e.state = 'rise';
@@ -1798,8 +2025,11 @@ function hostUpdateEnemies(dt) {
         e.z = e.hz;
         e.y = e.kind === 'boss' ? 0 : e.kind === 'mob' ? (MOBS[e.type].behave === 'flyer' ? 4 : 0) : 1.5;
         e.respawnAt = 0;
+        if (e.kind === 'mob') { e.rage = false; e.jumpS = null; e.nextJump = t + rand(3, 6); }
         if (e.kind === 'boss') {
           e.rage = false;
+          e.leap = null;
+          e.nextLeap = t + 12;
           e.hitters = new Set();
           e.state = 'rise';
           e.stateUntil = t + 2.6;
@@ -1842,11 +2072,34 @@ function hostUpdateEnemies(dt) {
 function hostBoss(e, t, dt, near, nd, ts) {
   const B = BOSSES[e.type];
   const big = B.h / 8;
-  const busy = ['rise', 'roar', 'windup', 'ult', 'sink'].includes(e.state);
+  // leaping through the air (v5): the same arc on every headset
+  if (e.state === 'leap' && e.leap) {
+    const L = e.leap;
+    const k = (t - L.t0) / L.dur;
+    const p = mobArc(L, k);
+    e.x = p.x; e.y = p.y; e.z = p.z;
+    if (k < 1) return;
+    e.x = L.to[0]; e.y = 0; e.z = L.to[2];
+    e.leap = null;
+    e.state = 'idle';
+    const s = { t: 'slam', id: e.id, at: [r1(e.x), 0, r1(e.z)], r: 6.5 * big, dmg: 22, land: 1 };
+    doSlam(s);
+    net.send(s);
+    return;
+  }
+  const busy = ['rise', 'roar', 'windup', 'ult', 'sink', 'crouch'].includes(e.state);
   if (busy && t < e.stateUntil) return;
   if (busy) {
     const was = e.state;
     e.state = 'idle';
+    if (was === 'crouch' && e.leap) {
+      e.state = 'leap';
+      e.leap.t0 = t;
+      const m = { t: 'bfx', id: e.id, k: 'leap', from: e.leap.from, to: e.leap.to, h: e.leap.h, dur: e.leap.dur };
+      onBossFx(m);
+      net.send(m);
+      return;
+    }
     if (was === 'windup') {
       const s = { t: 'slam', id: e.id, at: [r1(e.x), 0, r1(e.z)], r: 7 * big };
       doSlam(s);
@@ -1908,6 +2161,25 @@ function hostBoss(e, t, dt, near, nd, ts) {
     onBossFx(m);
     net.send(m);
     return;
+  }
+  // leap at you (v5): crouch, the landing spot glows, then it jumps across and slams down where you were
+  if (t > e.nextLeap && len > 9 * big && len < 32 * big && near.y < 8) {
+    e.nextLeap = t + (e.rage ? 9 : 14) + rand(0, 4);
+    let tx = near.x + rand(-1, 1);
+    let tz = near.z + rand(-1, 1);
+    const lim = Math.max(3, home.r - 3 * big);
+    const hd = Math.hypot(tx - home.x, tz - home.z);
+    if (hd > lim) { tx = home.x + ((tx - home.x) / hd) * lim; tz = home.z + ((tz - home.z) / hd) * lim; }
+    if (Math.hypot(tx - e.x, tz - e.z) > 4 * big) {
+      const dur = e.rage ? 1.1 : 1.35;
+      e.leap = { from: [r1(e.x), 0, r1(e.z)], to: [r1(tx), 0, r1(tz)], h: 5 * big, dur, t0: 0 };
+      e.state = 'crouch';
+      e.stateUntil = t + 0.85;
+      const m = { t: 'bfx', id: e.id, k: 'crouch', to: e.leap.to, r: 6.5 * big, warn: 0.85 + dur };
+      onBossFx(m);
+      net.send(m);
+      return;
+    }
   }
   if (nd < 7 * big && t > e.nextSlam) {
     e.state = 'windup';
@@ -2012,6 +2284,15 @@ function onBossFx(m, fromSpawn) {
     if (!fromSpawn || !net.isHost) startBossAnim(e, 'rise', 2.6);
     if (m.raid || e.raid) { banner('⚠ THE FORGOTTEN TITAN RISES!', '#ff6ef7', 4); toast('Raid! Head to the Titan Arena', 5); sfx('roar'); }
     else if (close) { banner(`${B.name.toUpperCase()} RETURNS!`, '#ffcd3c'); sfx('rise'); }
+  } else if (m.k === 'crouch') {
+    startBossAnim(e, 'crouch', 0.85);
+    if (m.to) warnRing(m.to[0], m.to[2], m.r || 6, B.color, m.warn || 2);
+    if (close) sfx('charge');
+  } else if (m.k === 'leap') {
+    const v = e.mesh.userData.boss;
+    if (v) v.leap = { from: m.from, to: m.to, h: m.h, dur: m.dur, t0: now() };
+    startBossAnim(e, 'leap', m.dur);
+    if (close) { sfx('roar'); buzzBoth(0.3, 80); }
   } else if (m.k === 'sink') {
     startBossAnim(e, 'sink', 2.8);
     banner('The Titan sinks back into the deep...', '#c9b8ff', 3);
@@ -2077,8 +2358,9 @@ function doSlam(s) {
     sfx('boom');
     const f = feetWorld();
     const d = Math.hypot(f.x - s.at[0], f.z - s.at[2]);
-    if (d < r + 6) buzzBoth(Math.min(1, 1.2 - d / (r + 6)), 160);
-    if (d < r && f.y < 2) hurt(18);
+    if (d < r + 6) buzzBoth(Math.min(1, 1.2 - d / (r + 6)), s.land ? 260 : 160);
+    if (s.land) { burst(at, 0x9a8a70, 40, 9); if (e && e.mesh.userData.boss) e.mesh.userData.boss.leap = null; }
+    if (d < r && f.y < 2) hurt(s.dmg || 18);
   }, 160);
 }
 
@@ -2312,6 +2594,10 @@ function onKill(k) {
       const B = BOSSES[e.type];
       burst(new V3(e.mesh.position.x, B.h * 0.5, e.mesh.position.z), B.color, 50, 10);
       if (nearMe(e, 70)) { banner(`${B.name.toUpperCase()} DEFEATED!`, '#ffcd3c', 3); music.victory(); }
+    } else if (e.kind === 'mob') {
+      const M = MOBS[e.type];
+      burst(e.mesh.position.clone().setY(e.mesh.position.y + M.h * 0.5), M.color, 26, 5);
+      if (nearMe(e, 30)) sfx('boom');
     } else burst(e.mesh.position, 0xffffff, 18, 5);
   }
   const mine = k.all ? k.all.includes(net.myId) : k.by === net.myId;
@@ -3594,116 +3880,380 @@ function activePowers() {
 }
 
 // ---------- more monsters: each island has its own (on top of the wisps)
+// 12/12 night (v5): rebuilt to look and move like the bosses. Real bodies with legs, arms, claws, wings and tails
+// that move on their own joints, breathing, heads that turn to watch you, footstep dust, a flinch when hit,
+// rage at half health, leap attacks (every monster can jump), dissolving into embers when beaten and
+// rising back out of the ground in a light beam.
+// jump: min/max = how far away you are when it leaps at you, h = how high, dur = seconds in the air,
+// every = seconds between jumps, r = landing blast size, dmg = landing damage
 const MOBS = {
-  imp: { name: 'Magma Imp', island: 'Fire Island', color: 0xff5a00, hp: 70, reward: 20, h: 1.3, r: 0.7, behave: 'ranged', speed: 2.6, dps: 10 },
-  crab: { name: 'Reef Crab', island: 'Water Island', color: 0xff6a4a, hp: 90, reward: 20, h: 1.0, r: 0.9, behave: 'melee', speed: 3.2, dps: 16 },
-  brute: { name: 'Rock Brute', island: 'Earth Island', color: 0x8a6a44, hp: 160, reward: 30, h: 2.4, r: 1.2, behave: 'melee', speed: 1.8, dps: 22 },
-  hawk: { name: 'Storm Hawk', island: 'Storm Island', color: 0xffe600, hp: 60, reward: 20, h: 0.8, r: 0.8, behave: 'flyer', speed: 5, dps: 18 },
-  shade: { name: 'Void Shade', island: 'Void Isle', color: 0xb400ff, hp: 80, reward: 25, h: 1.8, r: 0.8, behave: 'blinker', speed: 3, dps: 20 },
+  imp: { name: 'Magma Imp', island: 'Fire Island', color: 0xff5a00, hp: 70, reward: 20, h: 1.3, r: 0.7, behave: 'ranged', speed: 2.6, dps: 10, jump: { min: 3, max: 9, h: 2.2, dur: 0.75, every: 5, r: 2, dmg: 12 } },
+  crab: { name: 'Reef Crab', island: 'Water Island', color: 0xff6a4a, hp: 90, reward: 20, h: 1.0, r: 0.9, behave: 'melee', speed: 3.2, dps: 16, jump: { min: 2.5, max: 8, h: 1.6, dur: 0.6, every: 4.5, r: 1.8, dmg: 12 } },
+  brute: { name: 'Rock Brute', island: 'Earth Island', color: 0x8a6a44, hp: 160, reward: 30, h: 2.4, r: 1.2, behave: 'melee', speed: 1.8, dps: 22, jump: { min: 4, max: 12, h: 3.2, dur: 1.0, every: 7, r: 3.2, dmg: 18 } },
+  hawk: { name: 'Storm Hawk', island: 'Storm Island', color: 0xffe600, hp: 60, reward: 20, h: 0.8, r: 0.8, behave: 'flyer', speed: 5, dps: 18, jump: { min: 3, max: 10, h: 2.5, dur: 0.8, every: 5, r: 1.6, dmg: 12 } },
+  shade: { name: 'Void Shade', island: 'Void Isle', color: 0xb400ff, hp: 80, reward: 25, h: 1.8, r: 0.8, behave: 'blinker', speed: 3, dps: 20, jump: { min: 3, max: 9, h: 2.6, dur: 0.9, every: 6, r: 2, dmg: 14 } },
 };
+const MOB_CROUCH = 0.45; // seconds a monster crouches (and the landing spot glows) before it leaps
+
+// ---------- building blocks for the monster bodies
+const MG = {
+  sph: new THREE.SphereGeometry(1, 18, 14),
+  cone: new THREE.ConeGeometry(1, 1, 12),
+  box: new THREE.BoxGeometry(1, 1, 1),
+  rock: new THREE.DodecahedronGeometry(1, 1),
+  cyl: new THREE.CylinderGeometry(1, 1, 1, 12),
+};
+const _mgCache = new Map();
+// a capsule (rounded limb) of radius r and length len, starting at the joint and pointing along dir
+function capAlong(r, len, dx = 0, dy = -1, dz = 0) {
+  const key = [r, len, dx, dy, dz].join(',');
+  if (!_mgCache.has(key)) {
+    const g = new THREE.CapsuleGeometry(r, Math.max(0.001, len - 2 * r), 4, 10);
+    g.translate(0, len / 2, 0);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), new V3(dx, dy, dz).normalize()));
+    _mgCache.set(key, g);
+  }
+  return _mgCache.get(key);
+}
+function piv(parent, x = 0, y = 0, z = 0) {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  parent.add(g);
+  return g;
+}
+function part(parent, geo, m, p = [0, 0, 0], s = [1, 1, 1], r = [0, 0, 0]) {
+  const mesh = new THREE.Mesh(geo, m);
+  mesh.position.set(p[0], p[1], p[2]);
+  mesh.scale.set(s[0], s[1], s[2]);
+  mesh.rotation.set(r[0], r[1], r[2]);
+  parent.add(mesh);
+  return mesh;
+}
+// bat-wing / fin membrane (a fan of triangles)
+function membraneGeo(pts) {
+  const pos = [];
+  for (let i = 1; i < pts.length - 1; i++) pos.push(...pts[0], ...pts[i], ...pts[i + 1]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+// merge the meshes on each joint into one mesh per material, so the Quest draws each joint in one go
+function bake(node) {
+  for (const c of [...node.children]) if (c.isGroup) bake(c);
+  const byMat = new Map();
+  for (const c of node.children) if (c.isMesh && !c.userData.keep) {
+    if (!byMat.has(c.material)) byMat.set(c.material, []);
+    byMat.get(c.material).push(c);
+  }
+  for (const [m, list] of byMat) {
+    if (list.length < 2) continue;
+    const geos = list.map((c) => {
+      c.updateMatrix();
+      let g = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone();
+      g.applyMatrix4(c.matrix);
+      for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+      if (!g.attributes.normal) g.computeVertexNormals();
+      return g;
+    });
+    for (const c of list) node.remove(c);
+    node.add(new THREE.Mesh(mergeGeometries(geos), m));
+  }
+}
+// each monster gets its own materials (for its own hit flash, rage glow and dissolve)
+function mobMaterials(type, u) {
+  const env = getBossEnv();
+  const mk = (o, glow) => {
+    const m = dissolveMaterial(new THREE.MeshStandardMaterial({ envMap: env, envMapIntensity: 0.55, ...o }), u);
+    m.userData.base = { e: m.emissive.getHex(), i: m.emissiveIntensity, glow: !!glow };
+    return m;
+  };
+  const glow = (c, i = 2.2) => mk({ color: c, emissive: c, emissiveIntensity: i, roughness: 0.3 }, true);
+  const D = THREE.DoubleSide;
+  if (type === 'imp') return {
+    skin: mk({ color: 0x8e2410, roughness: 0.55, metalness: 0.05, emissive: 0x2a0500, emissiveIntensity: 1 }),
+    dark: mk({ color: 0x24150f, roughness: 0.35, metalness: 0.2 }),
+    glow: glow(0xff8a1e),
+    wing: mk({ color: 0x5a1206, roughness: 0.7, side: D, emissive: 0x3a0800, emissiveIntensity: 0.6 }),
+  };
+  if (type === 'crab') return {
+    shell: mk({ color: 0xd2442a, roughness: 0.28, metalness: 0.1 }),
+    belly: mk({ color: 0xf2b07a, roughness: 0.5 }),
+    eye: mk({ color: 0x050505, roughness: 0.05, metalness: 0.5 }),
+    glow: glow(0x9fe4ff, 1.2),
+  };
+  if (type === 'brute') return {
+    rock: mk({ color: 0x6e5a44, roughness: 0.95, flatShading: true }),
+    dark: mk({ color: 0x40352a, roughness: 0.95, flatShading: true }),
+    moss: mk({ color: 0x4f8a35, roughness: 1 }),
+    glow: glow(0x6dff8a, 2),
+  };
+  if (type === 'hawk') return {
+    feather: mk({ color: 0x2f3446, roughness: 0.75 }),
+    chest: mk({ color: 0xcfd3dc, roughness: 0.8 }),
+    wing: mk({ color: 0xffd21a, roughness: 0.6, emissive: 0x806000, emissiveIntensity: 0.55, side: D }),
+    beak: mk({ color: 0xffb020, roughness: 0.35 }),
+    glow: glow(0xfff6a0, 2.4),
+  };
+  return {
+    robe: mk({ color: 0x1a0f2a, roughness: 0.9, side: D, transparent: true, opacity: 0.92 }),
+    hood: mk({ color: 0x120a1e, roughness: 0.85 }),
+    bone: mk({ color: 0xd8d0e8, roughness: 0.5 }),
+    void: mk({ color: 0x000000, roughness: 1 }),
+    glow: glow(0xff4fd8, 2.6),
+    claw: glow(0xb400ff, 1.6),
+  };
+}
+
+// ---------- the 5 monster bodies (+Z is the way it faces)
+function buildImp(root, K) {
+  const body = piv(root, 0, 0.55, 0);
+  part(body, MG.sph, K.skin, [0, 0.3, 0], [0.3, 0.36, 0.26]);
+  part(body, MG.sph, K.skin, [0, 0.04, 0], [0.24, 0.2, 0.2]);
+  part(body, MG.sph, K.glow, [0, 0.24, 0.16], [0.16, 0.2, 0.09]);
+  for (let i = 0; i < 4; i++) part(body, MG.cone, K.dark, [0, 0.1 + i * 0.12, -0.23 + i * 0.01], [0.035, 0.12, 0.035], [-0.7, 0, 0]);
+  const head = piv(body, 0, 0.62, 0.04);
+  part(head, MG.sph, K.skin, [0, 0.1, 0], [0.21, 0.19, 0.2]);
+  part(head, MG.sph, K.skin, [0, 0.05, 0.15], [0.12, 0.09, 0.1]);
+  part(head, MG.sph, K.dark, [0, 0.07, 0.24], [0.03, 0.02, 0.02]);
+  for (const s of [-1, 1]) {
+    part(head, MG.cone, K.dark, [s * 0.12, 0.27, -0.04], [0.045, 0.24, 0.045], [-0.55, 0, -s * 0.45]);
+    part(head, MG.cone, K.skin, [s * 0.2, 0.13, -0.02], [0.035, 0.12, 0.02], [0, 0, -s * 1.3]);
+    part(head, MG.sph, K.glow, [s * 0.08, 0.13, 0.17], [0.035, 0.028, 0.02]);
+  }
+  const jaw = piv(head, 0, 0.03, 0.06);
+  part(jaw, MG.sph, K.skin, [0, -0.02, 0.08], [0.1, 0.045, 0.09]);
+  for (const s of [-1, 1]) part(jaw, MG.cone, K.glow, [s * 0.05, 0.02, 0.14], [0.012, 0.04, 0.012]);
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const sh = piv(body, s * 0.3, 0.42, 0);
+    part(sh, MG.sph, K.skin, [0, 0, 0], [0.09, 0.09, 0.09]);
+    part(sh, capAlong(0.06, 0.26), K.skin);
+    const el = piv(sh, 0, -0.26, 0);
+    part(el, capAlong(0.05, 0.24), K.skin);
+    const hand = piv(el, 0, -0.24, 0);
+    part(hand, MG.sph, K.dark, [0, -0.02, 0], [0.065, 0.06, 0.07]);
+    for (let i = -1; i <= 1; i++) part(hand, MG.cone, K.dark, [i * 0.03, -0.08, 0.04], [0.014, 0.07, 0.014], [2.6, 0, 0]);
+    arms.push({ s, sh, el, hand });
+  }
+  const legs = [];
+  for (const s of [-1, 1]) {
+    const hip = piv(root, s * 0.14, 0.55, 0);
+    part(hip, capAlong(0.075, 0.27), K.skin);
+    const kn = piv(hip, 0, -0.27, 0);
+    part(kn, capAlong(0.06, 0.24), K.skin);
+    const ft = piv(kn, 0, -0.24, 0);
+    part(ft, MG.sph, K.dark, [0, -0.01, 0.06], [0.07, 0.035, 0.11]);
+    for (let i = -1; i <= 1; i++) part(ft, MG.cone, K.dark, [i * 0.035, -0.01, 0.17], [0.014, 0.06, 0.014], [Math.PI / 2, 0, 0]);
+    legs.push({ s, hip, kn, ft });
+  }
+  const t1 = piv(body, 0, 0.02, -0.18);
+  part(t1, capAlong(0.05, 0.25, 0, -0.35, -1), K.skin);
+  const t2 = piv(t1, 0, -0.08, -0.23);
+  part(t2, capAlong(0.04, 0.22, 0, -0.1, -1), K.skin);
+  const t3 = piv(t2, 0, -0.02, -0.21);
+  part(t3, capAlong(0.03, 0.16, 0, 0.3, -1), K.skin);
+  part(t3, MG.cone, K.glow, [0, 0.06, -0.19], [0.05, 0.16, 0.05], [-1.1, 0, 0]);
+  const wings = [];
+  for (const s of [-1, 1]) {
+    const w = piv(body, s * 0.1, 0.45, -0.17);
+    part(w, membraneGeo([[0, 0, 0], [s * 0.18, 0.28, -0.06], [s * 0.42, 0.2, -0.1], [s * 0.48, -0.02, -0.08], [s * 0.34, -0.12, -0.05], [s * 0.16, -0.08, -0.02]]), K.wing);
+    part(w, capAlong(0.012, 0.46, s, 0.5, -0.2), K.dark);
+    wings.push({ s, w });
+  }
+  return { body, head, jaw, arms, legs, tail: [t1, t2, t3], wings };
+}
+function buildCrab(root, K) {
+  const body = piv(root, 0, 0.42, 0);
+  part(body, MG.sph, K.shell, [0, 0.08, 0], [0.62, 0.3, 0.5]);
+  part(body, MG.sph, K.belly, [0, -0.03, 0], [0.56, 0.18, 0.45]);
+  for (let i = 0; i < 3; i++) part(body, MG.sph, K.shell, [(i - 1) * 0.22, 0.32, -0.05], [0.12, 0.07, 0.14]);
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    part(body, MG.cone, K.shell, [Math.sin(a) * 0.6, 0.1, Math.cos(a) * 0.48], [0.035, 0.12, 0.035], [Math.cos(a) * 1.2, 0, -Math.sin(a) * 1.2]);
+  }
+  part(body, MG.sph, K.belly, [0, 0.0, 0.46], [0.14, 0.06, 0.06]);
+  const head = piv(body, 0, 0.12, 0.38);
+  for (const s of [-1, 1]) {
+    part(head, MG.cyl, K.belly, [s * 0.12, 0.08, 0], [0.018, 0.16, 0.018], [0, 0, -s * 0.2]);
+    part(head, MG.sph, K.eye, [s * 0.14, 0.18, 0], [0.045, 0.045, 0.045]);
+    part(head, MG.sph, K.glow, [s * 0.15, 0.2, 0.035], [0.012, 0.012, 0.01]);
+  }
+  const claws = [];
+  for (const s of [-1, 1]) {
+    const arm = piv(body, s * 0.5, 0.02, 0.28);
+    arm.rotation.y = s * 0.55;
+    part(arm, capAlong(0.06, 0.3, 0, 0, 1), K.shell);
+    const fore = piv(arm, 0, 0, 0.3);
+    fore.rotation.y = -s * 0.9;
+    part(fore, capAlong(0.07, 0.26, 0, 0, 1), K.shell);
+    const claw = piv(fore, 0, 0, 0.26);
+    part(claw, MG.sph, K.shell, [0, 0, 0.1], [0.13, 0.1, 0.16]);
+    part(claw, MG.sph, K.shell, [0, 0.05, 0.27], [0.05, 0.05, 0.16]);
+    part(claw, MG.cone, K.belly, [0, 0.04, 0.42], [0.03, 0.08, 0.03], [Math.PI / 2, 0, 0]);
+    const pin = piv(claw, 0, -0.02, 0.15);
+    part(pin, MG.sph, K.shell, [0, -0.03, 0.12], [0.045, 0.04, 0.14]);
+    part(pin, MG.cone, K.belly, [0, -0.03, 0.26], [0.025, 0.07, 0.025], [Math.PI / 2, 0, 0]);
+    claws.push({ s, arm, fore, claw, pin });
+  }
+  const legs = [];
+  [-0.2, 0.0, 0.2].forEach((z, i) => {
+    for (const s of [-1, 1]) {
+      const leg = piv(body, s * 0.45, -0.02, z);
+      part(leg, capAlong(0.045, 0.34, s, 0.6, 0), K.shell);
+      const d = new V3(s, 0.6, 0).normalize().multiplyScalar(0.34);
+      const kn = piv(leg, d.x, d.y, d.z);
+      part(kn, capAlong(0.035, 0.55, s * 0.35, -1, 0), K.shell);
+      legs.push({ s, leg, kn, group: (i + (s > 0 ? 1 : 0)) % 2 });
+    }
+  });
+  return { body, head, claws, legs };
+}
+function buildBrute(root, K) {
+  const body = piv(root, 0, 1.0, 0);
+  part(body, MG.rock, K.rock, [0, 0, 0], [0.45, 0.3, 0.35]);
+  const chest = piv(body, 0, 0.2, 0);
+  part(chest, MG.rock, K.rock, [0, 0.55, 0], [0.75, 0.6, 0.55]);
+  part(chest, MG.rock, K.dark, [0, 0.88, -0.18], [0.6, 0.4, 0.45]);
+  part(chest, MG.rock, K.rock, [0, 0.18, 0.08], [0.5, 0.35, 0.42]);
+  part(chest, MG.box, K.glow, [0.1, 0.55, 0.5], [0.04, 0.4, 0.04], [0, 0, 0.4]);
+  part(chest, MG.box, K.glow, [-0.15, 0.45, 0.5], [0.035, 0.3, 0.035], [0, 0, -0.6]);
+  part(chest, MG.box, K.glow, [0.0, 0.3, 0.52], [0.25, 0.03, 0.03]);
+  for (let i = 0; i < 4; i++) part(chest, MG.cone, K.glow, [(i - 1.5) * 0.2, 1.05 + (i % 2) * 0.08, -0.38], [0.07, 0.35 - (i % 2) * 0.1, 0.07], [-0.5, 0, (i - 1.5) * 0.2]);
+  for (const s of [-1, 1]) part(chest, MG.sph, K.moss, [s * 0.55, 1.0, 0], [0.34, 0.1, 0.3]);
+  part(chest, MG.sph, K.moss, [0, 1.1, -0.15], [0.3, 0.08, 0.25]);
+  const head = piv(chest, 0, 0.95, 0.32);
+  part(head, MG.rock, K.rock, [0, 0, 0], [0.26, 0.24, 0.26]);
+  part(head, MG.rock, K.dark, [0, 0.09, 0.12], [0.26, 0.08, 0.13]);
+  for (const s of [-1, 1]) part(head, MG.sph, K.glow, [s * 0.09, 0.02, 0.22], [0.045, 0.035, 0.03]);
+  const jaw = piv(head, 0, -0.1, 0.05);
+  part(jaw, MG.rock, K.dark, [0, -0.06, 0.1], [0.2, 0.08, 0.16]);
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const sh = piv(chest, s * 0.82, 0.8, 0);
+    part(sh, MG.rock, K.rock, [0, 0.05, 0], [0.32, 0.3, 0.32]);
+    part(sh, MG.rock, K.rock, [0, -0.28, 0], [0.2, 0.3, 0.2]);
+    const el = piv(sh, 0, -0.55, 0);
+    part(el, MG.rock, K.dark, [0, 0, 0], [0.16, 0.16, 0.16]);
+    part(el, MG.rock, K.rock, [0, -0.3, 0], [0.22, 0.34, 0.22]);
+    const fist = piv(el, 0, -0.62, 0);
+    part(fist, MG.rock, K.rock, [0, -0.12, 0.02], [0.27, 0.24, 0.27]);
+    part(fist, MG.box, K.glow, [0, -0.05, 0.27], [0.2, 0.03, 0.03]);
+    arms.push({ s, sh, el, hand: fist });
+  }
+  const legs = [];
+  for (const s of [-1, 1]) {
+    const hip = piv(root, s * 0.32, 0.98, 0);
+    part(hip, MG.rock, K.rock, [0, -0.22, 0], [0.23, 0.3, 0.23]);
+    const kn = piv(hip, 0, -0.48, 0);
+    part(kn, MG.rock, K.rock, [0, -0.2, 0], [0.2, 0.28, 0.2]);
+    const ft = piv(kn, 0, -0.44, 0);
+    part(ft, MG.rock, K.dark, [0, -0.04, 0.08], [0.25, 0.1, 0.32]);
+    legs.push({ s, hip, kn, ft });
+  }
+  return { body, chest, head, jaw, arms, legs };
+}
+function buildHawk(root, K) {
+  const body = piv(root, 0, 0.4, 0);
+  part(body, MG.sph, K.feather, [0, 0, 0], [0.16, 0.15, 0.34]);
+  part(body, MG.sph, K.chest, [0, -0.04, 0.1], [0.13, 0.12, 0.2]);
+  const head = piv(body, 0, 0.08, 0.3);
+  part(head, MG.sph, K.feather, [0, 0, 0], [0.11, 0.1, 0.12]);
+  part(head, MG.sph, K.chest, [0, -0.03, 0.05], [0.08, 0.06, 0.08]);
+  part(head, MG.cone, K.beak, [0, -0.01, 0.15], [0.04, 0.12, 0.035], [Math.PI / 2 + 0.35, 0, 0]);
+  for (const s of [-1, 1]) part(head, MG.sph, K.glow, [s * 0.065, 0.03, 0.07], [0.022, 0.02, 0.015]);
+  for (let i = 0; i < 3; i++) part(head, MG.cone, K.wing, [(i - 1) * 0.03, 0.1, -0.06], [0.02, 0.14, 0.02], [-1.0, 0, (i - 1) * 0.3]);
+  const wings = [];
+  for (const s of [-1, 1]) {
+    const wi = piv(body, s * 0.1, 0.05, 0.05);
+    part(wi, MG.box, K.wing, [s * 0.22, 0, -0.03], [0.44, 0.025, 0.26]);
+    part(wi, MG.box, K.feather, [s * 0.2, 0.015, 0.03], [0.4, 0.03, 0.14]);
+    const wo = piv(wi, s * 0.43, 0, 0);
+    for (let i = 0; i < 5; i++) part(wo, MG.box, K.wing, [s * (0.17 - i * 0.012), 0, -0.02 - i * 0.045], [0.34 - i * 0.03, 0.015, 0.06], [0, s * (0.05 + i * 0.11), 0]);
+    part(wo, MG.box, K.feather, [s * 0.1, 0.012, 0.03], [0.2, 0.02, 0.08]);
+    wings.push({ s, wi, wo });
+  }
+  const tail = piv(body, 0, 0.02, -0.3);
+  for (let i = -2; i <= 2; i++) part(tail, MG.box, i === 0 ? K.wing : K.feather, [i * 0.035, 0, -0.11], [0.05, 0.012, 0.24], [0, i * 0.18, 0]);
+  const legs = [];
+  for (const s of [-1, 1]) {
+    const hip = piv(body, s * 0.06, -0.12, 0.02);
+    part(hip, capAlong(0.02, 0.12), K.beak);
+    for (let i = -1; i <= 1; i++) part(hip, MG.cone, K.feather, [i * 0.02, -0.13, 0.03], [0.008, 0.05, 0.008], [2.4, 0, 0]);
+    legs.push({ s, hip });
+  }
+  return { body, head, wings, tail, legs };
+}
+function buildShade(root, K) {
+  const body = piv(root, 0, 0, 0);
+  const robe = piv(body, 0, 0, 0);
+  const rg = new THREE.ConeGeometry(0.52, 1.5, 22, 5, true);
+  part(robe, rg, K.robe, [0, 0.85, 0]);
+  part(robe, MG.cone, K.robe, [0, 1.42, -0.06], [0.3, 0.35, 0.28]);
+  const hem = piv(body, 0, 0.12, 0);
+  for (let i = 0; i < 11; i++) {
+    const a = (i / 11) * Math.PI * 2;
+    part(hem, MG.cone, K.robe, [Math.sin(a) * 0.47, -0.05, Math.cos(a) * 0.47], [0.09, 0.32, 0.02], [Math.PI + Math.cos(a) * 0.25, a, -Math.sin(a) * 0.25]);
+  }
+  const head = piv(body, 0, 1.62, 0.02);
+  part(head, MG.sph, K.hood, [0, 0.04, -0.03], [0.27, 0.3, 0.27]);
+  part(head, MG.cone, K.hood, [0, 0.3, -0.12], [0.12, 0.25, 0.12], [-0.6, 0, 0]);
+  part(head, MG.sph, K.void, [0, -0.02, 0.15], [0.19, 0.21, 0.12]);
+  part(head, MG.sph, K.bone, [0, -0.05, 0.2], [0.12, 0.14, 0.05]);
+  for (const s of [-1, 1]) part(head, MG.sph, K.glow, [s * 0.055, -0.01, 0.245], [0.035, 0.022, 0.015]);
+  const jaw = piv(head, 0, -0.12, 0.2);
+  part(jaw, MG.sph, K.bone, [0, -0.03, 0], [0.08, 0.05, 0.035]);
+  const arms = [];
+  for (const s of [-1, 1]) {
+    const sh = piv(body, s * 0.32, 1.35, 0.05);
+    part(sh, MG.cone, K.robe, [0, -0.25, 0], [0.13, 0.5, 0.13], [Math.PI, 0, 0]);
+    const el = piv(sh, 0, -0.5, 0);
+    const hand = piv(el, 0, -0.02, 0);
+    part(hand, MG.sph, K.bone, [0, -0.02, 0], [0.05, 0.035, 0.06]);
+    for (let i = 0; i < 4; i++) part(hand, MG.cone, K.claw, [(i - 1.5) * 0.025, -0.11, 0.03], [0.011, 0.16, 0.011], [Math.PI - 0.35, 0, (i - 1.5) * 0.12]);
+    arms.push({ s, sh, el, hand });
+  }
+  const ring = part(body, new THREE.TorusGeometry(0.55, 0.03, 6, 32), K.claw, [0, 0.06, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);
+  ring.userData.keep = true;
+  return { body, robe, hem, head, jaw, arms, ring };
+}
+const MOB_BUILD = { imp: buildImp, crab: buildCrab, brute: buildBrute, hawk: buildHawk, shade: buildShade };
+
 function makeMobMesh(type) {
   const M = MOBS[type];
   const g = new THREE.Group();
-  const body = new THREE.Group();
-  g.add(body);
-  const eye = glowMat(type === 'brute' ? 0x6dff8a : type === 'shade' ? 0xff4fd8 : 0xffffff);
-  const eyes = (y, z, gap, s = 0.06) => {
-    for (const x of [-gap, gap]) { const e = new THREE.Mesh(new THREE.SphereGeometry(s, 8, 6), eye); e.position.set(x, y, z); body.add(e); }
-  };
-  if (type === 'imp') {
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), mat(0xc0300a, { flatShading: true }));
-    b.position.y = 0.75;
-    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 8), glowMat(0xff8a2a));
-    belly.position.set(0, 0.7, 0.24);
-    for (const x of [-0.18, 0.18]) { const h = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.3, 6), mat(0x2a1a14)); h.position.set(x, 1.18, 0); h.rotation.z = -x * 2; body.add(h); }
-    for (const x of [-0.16, 0.16]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.4, 6), mat(0x8a2008)); l.position.set(x, 0.2, 0); body.add(l); }
-    body.add(b, belly);
-    eyes(0.92, 0.36, 0.13);
-  } else if (type === 'crab') {
-    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.6, 14, 8), mat(0xe0502a, { flatShading: true }));
-    shell.scale.set(1.2, 0.55, 1);
-    shell.position.y = 0.5;
-    body.add(shell);
-    for (const s of [-1, 1]) {
-      const claw = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.22, 0.4), mat(0xff7a4a, { flatShading: true }));
-      claw.position.set(s * 0.75, 0.55, 0.45);
-      body.add(claw);
-      for (let i = 0; i < 3; i++) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.03, 0.55, 5), mat(0xc04020)); leg.position.set(s * 0.6, 0.22, -0.2 + i * 0.22); leg.rotation.z = s * 0.9; body.add(leg); }
-    }
-    eyes(0.85, 0.35, 0.15, 0.07);
-  } else if (type === 'brute') {
-    const rock = mat(0x6e5a44, { flatShading: true });
-    const torso = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8, 0), rock);
-    torso.position.y = 1.5;
-    torso.scale.set(1.2, 1, 0.9);
-    const head = new THREE.Mesh(new THREE.DodecahedronGeometry(0.38, 0), rock);
-    head.position.set(0, 2.3, 0.15);
-    for (const s of [-1, 1]) {
-      const arm = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45, 0), rock);
-      arm.position.set(s * 1.05, 1.1, 0.1);
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.8, 0.45), rock);
-      leg.position.set(s * 0.4, 0.4, 0);
-      body.add(arm, leg);
-    }
-    const moss = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.12, 0.9), mat(0x4f8a35));
-    moss.position.y = 2.05;
-    body.add(torso, head, moss);
-    eyes(2.33, 0.48, 0.13, 0.07);
-  } else if (type === 'hawk') {
-    const b = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.8, 8), mat(0x3d4152));
-    b.rotation.x = Math.PI / 2;
-    const wingMat = new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0x806000, emissiveIntensity: 0.6, side: THREE.DoubleSide });
-    for (const s of [-1, 1]) {
-      const w = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.35), wingMat);
-      w.position.set(s * 0.45, 0, 0);
-      w.rotation.x = -Math.PI / 2;
-      w.userData.side = s;
-      body.add(w);
-    }
-    body.add(b);
-    eyes(0.08, 0.3, 0.08, 0.04);
-  } else if (type === 'shade') {
-    const robe = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.8, 12, 1, true), new THREE.MeshStandardMaterial({ color: 0x1a0f2a, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
-    robe.position.y = 0.9;
-    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), mat(0x120a1e));
-    hood.position.y = 1.75;
-    const aura = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.04, 6, 24), glowMat(0xb400ff));
-    aura.rotation.x = Math.PI / 2;
-    aura.position.y = 0.1;
-    body.add(robe, hood, aura);
-    eyes(1.78, 0.24, 0.09, 0.05);
-  }
-  mergeBody(body);
-  g.userData.body = body;
+  const u = { uDis: { value: 0 }, uEdge: { value: new THREE.Color(M.color) } };
+  const K = mobMaterials(type, u);
+  const rigRoot = piv(g);
+  const P = MOB_BUILD[type](rigRoot, K);
+  bake(rigRoot);
+  const mats = Object.values(K);
+  // soft shadow on the ground
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(M.r * 2.6, M.r * 2.6), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2;
+  g.add(shadow);
+  // drifting sparks in its element (embers, bubbles, crystal dust, static, void motes)
+  const N = 14;
+  const pos = new Float32Array(N * 3);
+  const seed = [];
+  for (let i = 0; i < N; i++) seed.push({ a: Math.random() * 6.28, r: M.r * rand(0.4, 1.0), y: Math.random() * M.h, s: rand(0.4, 1.2) });
+  const aGeo = new THREE.BufferGeometry();
+  aGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const aura = new THREE.Points(aGeo, new THREE.PointsMaterial({ color: type === 'crab' ? 0xbfeaff : M.color, size: 0.09, map: dotTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  aura.frustumCulled = false;
+  g.add(aura);
+  // light beam when it rises back
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(M.r * 0.6, M.r * 0.9, 24, 14, 1, true), new THREE.MeshBasicMaterial({ color: M.color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+  beam.position.y = 12;
+  beam.visible = false;
+  g.add(beam);
   const bar = makeHpBar(1.4);
   bar.sprite.position.y = M.h + 0.5;
   bar.sprite.visible = false;
   g.add(bar.sprite);
   g.userData.bar = bar;
+  g.userData.mob = { M, P, K, mats, u, rigRoot, shadow, beam, aura: { pts: aura, pos, seed, N }, phase: Math.random() * 6, speed: 0, last: null, yaw: 0, look: 0, flinch: 0, lastFlash: 0, act: null, jump: null, wasAlive: true, die: 0, rise: 0, blink: 0, glowSet: -1, stepSign: 1, seedT: Math.random() * 10 };
   return g;
-}
-const mobStdMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, flatShading: true });
-function mergeBody(body) {
-  const groups = new Map();
-  for (const c of [...body.children]) {
-    if (!c.isMesh || c.userData.side || c.material.transparent) continue;
-    c.updateMatrix();
-    const glow = c.material.emissiveIntensity > 1;
-    const key = glow ? 'g' + c.material.emissive.getHex() : 'std';
-    let g = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone();
-    g.applyMatrix4(c.matrix);
-    if (g.attributes.uv) g.deleteAttribute('uv');
-    if (!glow) {
-      const a = new Float32Array(g.attributes.position.count * 3);
-      const col = c.material.color;
-      for (let i = 0; i < a.length; i += 3) { a[i] = col.r; a[i + 1] = col.g; a[i + 2] = col.b; }
-      g.setAttribute('color', new THREE.BufferAttribute(a, 3));
-    }
-    if (!groups.has(key)) groups.set(key, { mat: glow ? c.material : mobStdMat, geos: [] });
-    groups.get(key).geos.push(g);
-    body.remove(c);
-  }
-  for (const { mat: m, geos } of groups.values()) body.add(new THREE.Mesh(mergeGeometries(geos), m));
 }
 function spawnMobs() {
   for (const [type, M] of Object.entries(MOBS)) {
@@ -3713,7 +4263,7 @@ function spawnMobs() {
       const a = rand(0, Math.PI * 2);
       const hx = isl.x + Math.cos(a) * 11;
       const hz = isl.z + Math.sin(a) * 11;
-      addEnemy({ id: 'm' + enemySeq++, kind: 'mob', type, x: hx, y: M.behave === 'flyer' ? 4 : 0, z: hz, hx, hz, hp: M.hp, maxHp: M.hp, alive: true, respawnAt: 0, island: M.island, reward: M.reward, face: 0, next: now() + rand(1, 3) });
+      addEnemy({ id: 'm' + enemySeq++, kind: 'mob', type, x: hx, y: M.behave === 'flyer' ? 4 : 0, z: hz, hx, hz, hp: M.hp, maxHp: M.hp, alive: true, respawnAt: 0, island: M.island, reward: M.reward, face: 0, next: now() + rand(1, 3), nextJump: now() + rand(2, 5), nextAtk: 0 });
     }
   }
 }
@@ -3722,42 +4272,151 @@ function mobHitSphere(e) {
   const p = e.mesh.position;
   return { c: new V3(p.x, p.y + M.h * 0.5, p.z), r: M.r + 0.2 };
 }
+// the jump arc, the same on every headset: from -> to over dur seconds, h meters high
+function mobArc(J, k) {
+  const kk = clamp(k, 0, 1);
+  return { x: J.from[0] + (J.to[0] - J.from[0]) * kk, z: J.from[2] + (J.to[2] - J.from[2]) * kk, y: J.from[1] + (J.to[1] - J.from[1]) * kk + 4 * J.h * kk * (1 - kk) };
+}
+// monster actions (the host decides, everyone sees): crouch, leap, land, atk (swipe/bite/snap), throw, roar
+function mobAct(e, m) {
+  m.t = 'mact';
+  m.id = e.id;
+  onMobAct(m);
+  net.send(m);
+}
+function onMobAct(m) {
+  const e = enemies.get(m.id);
+  if (!e || e.kind !== 'mob') return;
+  const v = e.mesh.userData.mob;
+  const t = now();
+  const M = MOBS[e.type];
+  const close = headWorld().distanceTo(e.mesh.position) < 30;
+  if (m.k === 'leap') {
+    v.jump = { from: m.from, to: m.to, h: m.h, dur: m.dur, t0: t };
+    v.act = { k: 'air', t0: t, dur: m.dur };
+    if (close) sfx(e.type === 'brute' ? 'stomp' : 'power');
+    return;
+  }
+  if (m.k === 'crouch') {
+    v.act = { k: 'crouch', t0: t, dur: MOB_CROUCH };
+    if (m.to) warnRing(m.to[0], m.to[2], m.r || M.jump.r, M.color, MOB_CROUCH + (m.air || 0.8));
+    return;
+  }
+  if (m.k === 'roar') {
+    e.rage = true;
+    v.act = { k: 'roar', t0: t, dur: 1.0 };
+    if (close) { sfx('roar'); burst(e.mesh.position.clone().setY(e.mesh.position.y + M.h * 0.7), M.color, 16, 4); }
+    return;
+  }
+  v.act = { k: m.k, t0: t, dur: m.k === 'throw' ? 0.6 : m.k === 'land' ? 0.4 : 0.5 };
+}
+// a monster landing from a leap: dust, a blast ring and a hit if you're in it
+function onMobSlam(m) {
+  const e = enemies.get(m.id);
+  const col = e ? MOBS[e.type].color : 0xff7a1a;
+  const at = new V3(m.at[0], 0.2, m.at[2]);
+  if (e) {
+    const v = e.mesh.userData.mob;
+    v.jump = null;
+    v.act = { k: 'land', t0: now(), dur: 0.4 };
+  }
+  burst(at, 0x9a8a70, 14, 4);
+  burst(at, col, 10, 5);
+  ring(at, col, m.r);
+  const f = feetWorld();
+  const d = Math.hypot(f.x - m.at[0], f.z - m.at[2]);
+  if (d < 30) sfx(m.big ? 'boom' : 'stomp');
+  if (d < m.r + 5) buzzBoth(Math.min(0.8, 1 - d / (m.r + 5)), 110);
+  if (d < m.r && f.y < 1.5) hurt(m.dmg || 12);
+}
 // host brain for the monsters
 function hostMob(e, t, dt, near, nd) {
   const M = MOBS[e.type];
+  const J = M.jump;
   const isl = islandAt(e.hx, e.hz) || { x: e.hx, z: e.hz, r: 16 };
+  const lim = isl.r - 1.5;
   const keepIn = () => {
     const d = Math.hypot(e.x - isl.x, e.z - isl.z);
-    const lim = isl.r - 1.5;
     if (d > lim) { e.x = isl.x + ((e.x - isl.x) / d) * lim; e.z = isl.z + ((e.z - isl.z) / d) * lim; }
   };
+  // rage at half health (once): roars, moves faster and jumps more
+  if (!e.rage && e.hp <= e.maxHp * 0.5) mobAct(e, { k: 'roar' });
+  const rageMul = e.rage ? 1.35 : 1;
+  // in the middle of a leap
+  if (e.jumpS) {
+    const S = e.jumpS;
+    if (S.phase === 'crouch') {
+      if (t < S.at) return;
+      S.phase = 'air';
+      S.t0 = t;
+      mobAct(e, { k: 'leap', from: S.from, to: S.to, h: S.h, dur: S.dur });
+      return;
+    }
+    const k = (t - S.t0) / S.dur;
+    const p = mobArc(S, k);
+    e.x = p.x; e.y = p.y; e.z = p.z;
+    if (k >= 1) {
+      e.jumpS = null;
+      e.nextJump = t + J.every * (e.rage ? 0.65 : 1) * rand(0.8, 1.3);
+      const m = { t: 'mslam', id: e.id, at: [r1(e.x), 0, r1(e.z)], r: J.r, dmg: J.dmg, big: e.type === 'brute' };
+      onMobSlam(m);
+      net.send(m);
+    }
+    return;
+  }
   const chase = near && nd < (M.behave === 'ranged' ? 22 : 18);
   if (!chase) {
     e.x += (e.hx - e.x) * dt * 0.4;
     e.z += (e.hz - e.z) * dt * 0.4;
     if (M.behave === 'flyer') e.y = 4 + Math.sin(t * 1.5 + e.hx) * 0.6;
+    // now and then a little hop on the spot, so they look alive
+    if (M.behave !== 'flyer' && t > e.nextJump) {
+      e.nextJump = t + rand(6, 12);
+      e.jumpS = { phase: 'crouch', at: t + 0.25, from: [r1(e.x), 0, r1(e.z)], to: [r1(e.x + rand(-1.5, 1.5)), 0, r1(e.z + rand(-1.5, 1.5))], h: J.h * 0.35, dur: J.dur * 0.6 };
+      const d = Math.hypot(e.jumpS.to[0] - isl.x, e.jumpS.to[2] - isl.z);
+      if (d > lim) e.jumpS.to = e.jumpS.from.slice();
+      mobAct(e, { k: 'crouch' });
+    }
     return;
   }
   const dx = near.x - e.x;
   const dz = near.z - e.z;
   const len = Math.hypot(dx, dz) || 1;
   e.face = Math.atan2(dx, dz);
-  const step = (s) => { e.x += (dx / len) * s * dt; e.z += (dz / len) * s * dt; };
-  if (M.behave === 'melee') { if (len > 1.1) step(M.speed); }
-  else if (M.behave === 'ranged') {
+  // leap attack: crouch, the landing spot glows, then it jumps at you
+  if (t > e.nextJump && len > J.min && len < J.max && near.y < 6) {
+    let tx = near.x + rand(-0.8, 0.8);
+    let tz = near.z + rand(-0.8, 0.8);
+    const d = Math.hypot(tx - isl.x, tz - isl.z);
+    if (d > lim && M.behave !== 'flyer') { tx = isl.x + ((tx - isl.x) / d) * lim; tz = isl.z + ((tz - isl.z) / d) * lim; }
+    if (groundAt(tx, tz) !== null) {
+      const dur = J.dur / Math.sqrt(rageMul);
+      e.jumpS = { phase: 'crouch', at: t + MOB_CROUCH, from: [r1(e.x), r1(e.y), r1(e.z)], to: [r1(tx), M.behave === 'flyer' ? 0.6 : 0, r1(tz)], h: J.h, dur };
+      mobAct(e, { k: 'crouch', to: e.jumpS.to, r: J.r, air: dur });
+      return;
+    }
+    e.nextJump = t + 2;
+  }
+  const step = (s) => { e.x += (dx / len) * s * rageMul * dt; e.z += (dz / len) * s * rageMul * dt; };
+  if (M.behave === 'melee') {
+    if (len > 1.1 + M.r * 0.5) step(M.speed);
+    if (len < 1.8 + M.r && t > e.nextAtk) { e.nextAtk = t + (e.rage ? 0.8 : 1.2); mobAct(e, { k: 'atk' }); }
+  } else if (M.behave === 'ranged') {
     if (len > 10) step(M.speed); else if (len < 6) step(-M.speed * 0.7);
     if (t > e.next && len < 16) {
-      e.next = t + 3;
+      e.next = t + (e.rage ? 2.2 : 3);
+      mobAct(e, { k: 'throw' });
       const m = { t: 'meteor', k: 'meteor', from: [r1(e.x), 1.4, r1(e.z)], to: [r1(near.x + rand(-1, 1)), 0, r1(near.z + rand(-1, 1))], dur: 1.2, r: 1.8, dmg: 10 };
-      startMeteor(m);
-      net.send(m);
+      setTimeout(() => { if (e.alive) { startMeteor(m); net.send(m); } }, 300);
     }
   } else if (M.behave === 'flyer') {
     step(M.speed);
     const wantY = len < 4 ? Math.max(1, near.y - 0.4) : 4 + Math.sin(t * 1.5 + e.hx) * 0.6;
     e.y += (wantY - e.y) * dt * 2.5;
+    if (len < 2 && t > e.nextAtk) { e.nextAtk = t + 1.2; mobAct(e, { k: 'atk' }); }
   } else if (M.behave === 'blinker') {
     if (len > 1.2) step(M.speed);
+    if (len < 2.2 && t > e.nextAtk) { e.nextAtk = t + 1.1; mobAct(e, { k: 'atk' }); }
     if (t > e.next && len > 4 && len < 20) {
       e.next = t + 5;
       e.x = near.x - (dx / len) * 2.5;
@@ -3766,31 +4425,258 @@ function hostMob(e, t, dt, near, nd) {
   }
   if (M.behave !== 'flyer' && M.behave !== 'blinker') keepIn();
 }
+
+// ---------- how each monster moves (all on its own joints)
+const _mlook = new V3();
 function updateMobVisual(e, dt, t) {
   const m = e.mesh;
-  const M = MOBS[e.type];
-  const b = m.userData.body;
-  m.visible = e.alive;
-  const v = m.userData;
-  const moved = v.last ? Math.hypot(m.position.x - v.last.x, m.position.z - v.last.z) : 0;
-  if (v.last && moved > 1.5) burst(m.position.clone().setY(m.position.y + 1), M.color, 14, 3); // the Shade blinking
-  v.last = m.position.clone();
-  let d = (e.face || 0) - m.rotation.y;
-  d = Math.atan2(Math.sin(d), Math.cos(d));
-  m.rotation.y += d * Math.min(1, dt * 6);
-  const walk = moved / Math.max(dt, 1e-3);
-  if (e.type === 'hawk') {
-    for (const w of b.children) if (w.userData.side) w.rotation.z = w.userData.side * Math.sin(t * 14) * 0.6;
-  } else if (e.type === 'shade') {
-    b.position.y = 0.2 + Math.sin(t * 2 + e.hx) * 0.15;
-  } else {
-    b.position.y = walk > 0.3 ? Math.abs(Math.sin(t * 10)) * 0.12 * M.h : 0;
-    b.rotation.z = walk > 0.3 ? Math.sin(t * 10) * 0.08 : 0;
+  const v = m.userData.mob;
+  const M = v.M;
+  const P = v.P;
+  // jump arc: everyone plays it the same way from the host's message
+  let airK = -1;
+  if (v.jump) {
+    const k = (t - v.jump.t0) / v.jump.dur;
+    if (k < 1.15) {
+      const p = mobArc(v.jump, k);
+      m.position.set(p.x, p.y, p.z);
+      airK = clamp(k, 0, 1);
+    } else v.jump = null;
   }
-  b.scale.setScalar(e.flash > 0 ? 1.12 : 1);
-  const bar = v.bar;
+  // beaten: dissolve into embers. back: rise out of the ground in a light beam
+  if (v.wasAlive && !e.alive) { v.die = t; v.jump = null; }
+  if (!v.wasAlive && e.alive) { v.rise = t; v.die = 0; v.last = null; }
+  v.wasAlive = e.alive;
+  const dying = v.die && t - v.die < 1.2;
+  m.visible = e.alive || !!dying;
+  const myHead = headWorld();
+  const dist = myHead.distanceTo(m.position);
+  const far = dist > (gfx.high ? 35 : 25); // far away they're tiny: skip drawing them (keeps the Quest smooth)
+  if (!m.visible || far) { if (far) m.visible = false; v.last = null; return; }
+  v.u.uDis.value = dying ? clamp((t - v.die) / 1.1, 0, 1) : 0;
+  if (dying && Math.random() < 0.6) burst(new V3(m.position.x + rand(-0.5, 0.5) * M.r, m.position.y + rand(0.2, M.h), m.position.z + rand(-0.5, 0.5) * M.r), M.color, 2, 2);
+  let riseK = 1;
+  if (v.rise) {
+    riseK = clamp((t - v.rise) / 1.3, 0, 1);
+    v.beam.visible = riseK < 1;
+    v.beam.material.opacity = 0.5 * Math.sin(riseK * Math.PI);
+    v.beam.rotation.y += dt * 2;
+    if (riseK < 1 && Math.random() < 0.5) burst(new V3(m.position.x + rand(-1, 1) * M.r, 0.3, m.position.z + rand(-1, 1) * M.r), M.color, 2, 3);
+    if (riseK >= 1) v.rise = 0;
+  }
+  // the Shade blinking: fade out and back in where it lands
+  if (v.last && Math.hypot(m.position.x - v.last.x, m.position.z - v.last.z) > 1.5 && airK < 0) {
+    burst(v.last.clone().setY(v.last.y + 1), M.color, 14, 3);
+    v.blink = t;
+  }
+  if (v.blink && t - v.blink < 0.35) v.u.uDis.value = Math.max(v.u.uDis.value, 0.85 * (1 - (t - v.blink) / 0.35));
+  // speed (for the walk) from how far it moved
+  const moved = v.last ? Math.hypot(m.position.x - v.last.x, m.position.z - v.last.z) : 0;
+  v.last = (v.last || new V3()).copy(m.position);
+  v.speed += (moved / Math.max(dt, 1e-3) - v.speed) * Math.min(1, dt * 6);
+  const sp = airK >= 0 ? 0 : v.speed;
+  const w = clamp(sp / M.speed, 0, 1.4);
+  // turn to face where it's going (crabs scuttle sideways)
+  let face = e.face || 0;
+  if (e.type === 'crab' && sp > 1.2 && dist > 3.5) face += Math.PI / 2;
+  let d = face - v.yaw;
+  d = Math.atan2(Math.sin(d), Math.cos(d));
+  v.yaw += d * Math.min(1, dt * (e.type === 'hawk' ? 3 : 6));
+  m.rotation.y = v.yaw;
+  // head watches you when you're close
+  let wantLook = 0;
+  if (dist < 16 && e.alive) {
+    _mlook.copy(myHead).sub(m.position);
+    let a = Math.atan2(_mlook.x, _mlook.z) - v.yaw;
+    a = Math.atan2(Math.sin(a), Math.cos(a));
+    wantLook = clamp(a, -0.9, 0.9);
+  }
+  v.look += (wantLook - v.look) * Math.min(1, dt * 5);
+  // hit: flinch back
+  if (e.flash > v.lastFlash + 0.01) v.flinch = 1;
+  v.lastFlash = e.flash;
+  v.flinch = Math.max(0, v.flinch - dt * 5);
+  const fl = v.flinch * v.flinch;
+  v.phase += dt * (sp * (e.type === 'brute' ? 2.6 : e.type === 'crab' ? 7 : 5.5) / Math.max(0.6, M.h * 0.6) + (e.type === 'hawk' ? 0 : 0));
+  const ph = v.phase;
+  const br = Math.sin(t * 2.2 + v.seedT);
+  // action progress
+  let A = v.act;
+  let ak = 0;
+  if (A) { ak = (t - A.t0) / A.dur; if (ak >= 1) { v.act = A = null; ak = 0; } }
+  const act = A ? A.k : airK >= 0 ? 'air' : '';
+  const crouchK = act === 'crouch' ? Math.sin(Math.min(1, ak * 1.3) * Math.PI / 2) : 0;
+  const landK = act === 'land' ? Math.sin(ak * Math.PI) : 0;
+  const atkK = act === 'atk' ? Math.sin(ak * Math.PI) : 0;
+  const roarK = act === 'roar' ? Math.sin(ak * Math.PI) : 0;
+  // footsteps: dust (and a rumble from the Brute)
+  if (e.type !== 'hawk' && e.type !== 'shade' && sp > 0.5) {
+    const sign = Math.sin(ph) >= 0 ? 1 : -1;
+    if (sign !== v.stepSign) {
+      v.stepSign = sign;
+      if (dist < 25) {
+        burst(new V3(m.position.x + rand(-0.3, 0.3) * M.r, 0.1, m.position.z + rand(-0.3, 0.3) * M.r), 0x9a8a70, e.type === 'brute' ? 4 : 2, 1.4);
+        if (e.type === 'brute') { if (dist < 18) sfx('stomp'); if (dist < 8) buzzBoth(0.25 * (1 - dist / 8), 40); }
+      }
+    }
+  }
+  const B = P.body;
+  B.scale.set(1, 1, 1);
+  const s0 = riseK < 1 ? -M.h * 1.1 * (1 - easeOut(riseK)) : 0;
+  const sink = dying ? -0.3 * M.h * clamp((t - v.die) / 1.1, 0, 1) : 0;
+  if (e.type === 'imp') {
+    for (const L of P.legs) {
+      const p2 = ph + (L.s > 0 ? Math.PI : 0);
+      let hip = Math.sin(p2) * 0.7 * w;
+      let kn = Math.max(0, Math.sin(p2 + 1.6)) * 1.1 * w;
+      if (crouchK) { hip = -0.7 * crouchK; kn = 1.3 * crouchK; }
+      if (act === 'air') { hip = -1.0; kn = 1.5; }
+      if (landK) { hip = -0.6 * landK; kn = 1.1 * landK; }
+      L.hip.rotation.x = hip; L.kn.rotation.x = kn; L.ft.rotation.x = -kn * 0.5 - hip * 0.3;
+    }
+    for (const a of P.arms) {
+      const p2 = ph + (a.s > 0 ? 0 : Math.PI);
+      let sx = Math.sin(p2) * 0.6 * w + Math.sin(t * 1.6 + a.s) * 0.08;
+      let el = -0.45 - w * 0.3;
+      if (act === 'throw' && a.s > 0) { sx = ak < 0.5 ? 1.4 * Math.sin(ak / 0.5 * Math.PI / 2) : THREE.MathUtils.lerp(1.4, -1.7, (ak - 0.5) / 0.5); el = ak < 0.5 ? -1.4 : -0.2; }
+      if (act === 'air') { sx = -2.4; el = -0.3; }
+      if (crouchK) sx = 0.6 * crouchK;
+      if (roarK) { sx = -1.6 * roarK; el = -0.8; }
+      a.sh.rotation.set(sx, 0, a.s * (0.25 + (act === 'air' ? 0.5 : 0) + roarK * 0.6));
+      a.el.rotation.x = el;
+    }
+    B.position.y = 0.55 + Math.abs(Math.sin(ph)) * 0.05 * w - 0.2 * crouchK - 0.15 * landK + s0 + sink;
+    B.rotation.set(0.15 * w + 0.35 * crouchK - 0.35 * fl - 0.2 * roarK + (act === 'air' ? -0.2 : 0), 0, Math.sin(ph) * 0.06 * w + Math.sin(t * 40) * 0.05 * fl);
+    B.scale.set(1 + br * 0.015, 1 + br * 0.03, 1 + br * 0.015);
+    P.head.rotation.set(-0.15 * w + 0.25 * roarK - 0.3 * crouchK, v.look, 0);
+    P.jaw.rotation.x = 0.08 + 0.05 * Math.max(0, br) + 0.7 * roarK + (act === 'throw' ? 0.4 * Math.sin(ak * Math.PI) : 0);
+    P.tail[0].rotation.set(0.1 * br + (act === 'air' ? 0.5 : 0), Math.sin(t * 3 + v.seedT) * 0.4, 0);
+    P.tail[1].rotation.y = Math.sin(t * 3 + v.seedT - 0.8) * 0.5;
+    P.tail[2].rotation.y = Math.sin(t * 3 + v.seedT - 1.6) * 0.6;
+    const flap = act === 'air' ? Math.sin(t * 26) * 0.9 : Math.sin(t * 5 + v.seedT) * 0.25;
+    for (const W of P.wings) W.w.rotation.set(0, W.s * (0.35 + flap), 0);
+  } else if (e.type === 'crab') {
+    for (const L of P.legs) {
+      const p2 = ph + (L.group ? Math.PI : 0);
+      const lift = Math.max(0, Math.sin(p2)) * 0.35 * Math.min(1, w) + (act === 'air' ? 0.5 : 0) - 0.25 * crouchK - 0.2 * landK;
+      L.leg.rotation.set(0, Math.cos(p2) * 0.3 * Math.min(1, w), L.s * lift);
+      L.kn.rotation.z = -L.s * (0.25 * crouchK + (act === 'air' ? 0.4 : 0));
+    }
+    for (const C of P.claws) {
+      const snap = atkK ? Math.abs(Math.sin(ak * Math.PI * 3)) : 0;
+      C.arm.rotation.set(-0.15 - 0.6 * atkK - 0.9 * roarK - (act === 'air' ? 0.6 : 0), C.s * (0.55 - 0.35 * atkK), 0);
+      C.fore.rotation.set(0.3 * roarK, -C.s * (0.9 - 0.5 * atkK), 0);
+      C.claw.rotation.x = Math.sin(t * 1.3 + C.s) * 0.08 - 0.4 * roarK;
+      C.pin.rotation.x = 0.12 + 0.45 * snap + 0.5 * roarK + (Math.sin(t * 2.3 + C.s * 2) > 0.92 ? 0.35 : 0);
+    }
+    B.position.y = 0.42 + Math.abs(Math.sin(ph * 2)) * 0.03 * w - 0.17 * crouchK - 0.12 * landK + s0 + sink;
+    B.rotation.set(-0.3 * fl - 0.25 * roarK + 0.15 * atkK, 0, Math.sin(ph) * 0.05 * w + Math.sin(t * 40) * 0.05 * fl);
+    B.scale.set(1 + br * 0.012, 1 + br * 0.025, 1 + br * 0.012);
+    P.head.rotation.y = v.look * 0.5;
+    P.head.position.y = 0.12 + Math.max(0, Math.sin(t * 0.7 + v.seedT * 3)) * 0.02 + 0.05 * roarK;
+  } else if (e.type === 'brute') {
+    for (const L of P.legs) {
+      const p2 = ph + (L.s > 0 ? Math.PI : 0);
+      let hip = Math.sin(p2) * 0.45 * w;
+      let kn = Math.max(0, Math.sin(p2 + 1.6)) * 0.8 * w;
+      if (crouchK) { hip = -0.6 * crouchK; kn = 1.1 * crouchK; }
+      if (act === 'air') { hip = -0.8; kn = 1.2; }
+      if (landK) { hip = -0.7 * landK; kn = 1.3 * landK; }
+      L.hip.rotation.x = hip; L.kn.rotation.x = kn; L.ft.rotation.x = -kn * 0.6 - hip * 0.4;
+    }
+    for (const a of P.arms) {
+      const p2 = ph + (a.s > 0 ? 0 : Math.PI);
+      let sx = Math.sin(p2) * 0.45 * w + Math.sin(t * 1.1 + a.s) * 0.05;
+      let el = -0.25 - 0.2 * w;
+      // attack: both fists up over the head, then smash down
+      if (atkK) { const up = ak < 0.55 ? Math.sin(ak / 0.55 * Math.PI / 2) : 1 - (ak - 0.55) / 0.45; sx = -2.6 * up + (ak >= 0.55 ? 0.6 * (1 - up) : 0); el = -0.6 * up; }
+      if (act === 'air') { sx = -2.8; el = -0.4; }
+      if (landK) { sx = -0.9 * landK; el = -0.2; }
+      if (crouchK) sx = 0.5 * crouchK;
+      if (roarK) { sx = -0.8 * roarK; el = -1.6 * roarK; }
+      a.sh.rotation.set(sx, 0, a.s * (0.18 + 0.7 * roarK));
+      a.el.rotation.x = el;
+    }
+    B.position.y = 1.0 + Math.abs(Math.sin(ph)) * 0.07 * w - 0.35 * crouchK - 0.3 * landK + s0 + sink;
+    B.rotation.set(0.12 * w + 0.3 * crouchK - 0.25 * fl + 0.35 * landK, 0, Math.sin(ph) * 0.07 * w + Math.sin(t * 40) * 0.04 * fl);
+    P.chest.rotation.set(0.2 * atkK - 0.35 * roarK + (atkK && ak > 0.55 ? 0.3 : 0), 0, 0);
+    P.chest.scale.set(1 + br * 0.012, 1 + br * 0.022, 1 + br * 0.012);
+    P.head.rotation.set(-0.25 * roarK, v.look * 0.7, 0);
+    P.jaw.rotation.x = 0.05 + 0.6 * roarK + 0.2 * atkK;
+  } else if (e.type === 'hawk') {
+    // flaps that travel down the wing (inner, then outer); glides when fast, folds into a dive when it strikes
+    const glide = sp > 3.5 && act === '' ? 1 : 0;
+    v.flapT = (v.flapT || 0) + dt * (glide ? 3 : 10) * (act === 'crouch' ? 1.6 : 1);
+    const f = v.flapT;
+    const fold = act === 'air' ? Math.min(1, airK * 3) : atkK;
+    for (const W of P.wings) {
+      const A1 = glide ? 0.12 : 0.75;
+      W.wi.rotation.set(0, W.s * (0.95 * fold), W.s * (Math.sin(f) * A1 * (1 - fold) + 0.15));
+      W.wo.rotation.set(0, W.s * 0.4 * fold, W.s * (Math.sin(f - 0.9) * A1 * 0.9 * (1 - fold) + 0.08));
+    }
+    P.tail.rotation.set(Math.sin(t * 2) * 0.1 - 0.3 * fold, Math.sin(t * 1.3) * 0.15, 0);
+    for (const L of P.legs) L.hip.rotation.x = act === 'air' && airK > 0.6 ? 1.0 : atkK ? 0.9 * atkK : -1.1;
+    B.position.y = 0.4 + Math.sin(f) * 0.04 * (1 - glide) + s0 + sink;
+    B.rotation.set((act === 'air' ? (airK < 0.5 ? -0.4 : 0.9) : 0) + 0.5 * atkK - 0.4 * fl, 0, -d * 0.6);
+    P.head.rotation.set(-0.3 * atkK + 0.3 * roarK, v.look * 0.8, 0);
+  } else if (e.type === 'shade') {
+    B.position.y = 0.2 + Math.sin(t * 2 + e.hx) * 0.15 - 0.2 * crouchK + s0 + sink;
+    B.rotation.set(0.25 * Math.min(1, sp / 3) - 0.3 * fl - 0.15 * roarK + 0.25 * atkK, 0, Math.sin(t * 1.3) * 0.05);
+    P.robe.scale.set(1 + br * 0.03, 1 - 0.1 * crouchK, 1 + br * 0.03);
+    P.hem.rotation.y = Math.sin(t * 1.7) * 0.15;
+    P.hem.scale.set(1 + Math.sin(t * 2.6) * 0.06, 1 + Math.sin(t * 3.1) * 0.12 + 0.3 * Math.min(1, sp / 3), 1 + Math.cos(t * 2.6) * 0.06);
+    for (const a of P.arms) {
+      let sx = -0.35 + Math.sin(t * 1.4 + a.s) * 0.12 - 0.2 * Math.min(1, sp / 3);
+      if (atkK) sx = -1.5 * atkK;
+      if (act === 'air') sx = -2.2;
+      if (roarK) sx = -2.0 * roarK;
+      a.sh.rotation.set(sx, 0, a.s * (0.2 + 0.6 * roarK + Math.sin(t * 2 + a.s) * 0.05));
+      a.hand.rotation.x = -0.3 * atkK + Math.sin(t * 3 + a.s) * 0.15;
+    }
+    P.head.rotation.set(Math.sin(t * 0.9) * 0.08 - 0.3 * roarK, v.look, Math.sin(t * 0.7) * 0.1);
+    P.jaw.rotation.x = 0.1 + 0.5 * roarK + 0.3 * atkK;
+    P.ring.rotation.z = t * 0.8;
+  }
+  if (act === 'land' || act === 'air' || crouchK) {
+    const sq = act === 'air' ? 1.06 : 1 - 0.12 * Math.max(crouchK, landK);
+    P.body.scale.y *= sq;
+  }
+  // hit flash (white), rage glow (red pulse), brighter eyes when angry
+  const rageP = e.rage ? 0.5 + 0.5 * Math.sin(t * 7) : 0;
+  const key = e.flash > 0 ? 1 : e.rage ? 2 + Math.round(rageP * 10) / 10 : 0;
+  if (key !== v.glowSet) {
+    v.glowSet = key;
+    for (const mt of v.mats) {
+      const b = mt.userData.base;
+      if (e.flash > 0) { mt.emissive.setHex(0xffffff); mt.emissiveIntensity = b.glow ? 3 : 0.7; }
+      else if (e.rage) {
+        if (b.glow) { mt.emissive.setHex(b.e); mt.emissiveIntensity = b.i * (1.4 + 0.6 * rageP); }
+        else { mt.emissive.setHex(0xff2a1a); mt.emissiveIntensity = 0.12 + 0.22 * rageP; }
+      } else { mt.emissive.setHex(b.e); mt.emissiveIntensity = b.i; }
+    }
+  }
+  // shadow (smaller and lighter when it's up in the air)
+  const up = Math.max(0, m.position.y);
+  v.shadow.position.y = 0.04 - m.position.y;
+  v.shadow.scale.setScalar(1 / (1 + up * 0.15));
+  v.shadow.material.opacity = clamp(1 - up / 8, 0.15, 1) * (dying ? 0.5 : 1);
+  v.shadow.visible = groundAt(m.position.x, m.position.z) !== null;
+  // drifting sparks
+  const Au = v.aura;
+  for (let i = 0; i < Au.N; i++) {
+    const s = Au.seed[i];
+    s.y += dt * s.s * (e.rage ? 1.8 : 0.8);
+    s.a += dt * 0.6 * s.s;
+    if (s.y > M.h * 1.2) s.y = 0;
+    Au.pos[i * 3] = Math.cos(s.a) * s.r;
+    Au.pos[i * 3 + 1] = s.y;
+    Au.pos[i * 3 + 2] = Math.sin(s.a) * s.r;
+  }
+  Au.pts.geometry.attributes.position.needsUpdate = true;
+  Au.pts.visible = e.alive && gfx.high;
+  const bar = m.userData.bar;
   bar.sprite.visible = e.alive && e.hp < e.maxHp;
-  if (bar.sprite.visible && v.hpDrawn !== e.hp) { v.hpDrawn = e.hp; drawHpBar(bar, e.hp / e.maxHp, M.name); }
+  if (bar.sprite.visible && (v.hpDrawn !== e.hp || v.rageDrawn !== !!e.rage)) { v.hpDrawn = e.hp; v.rageDrawn = !!e.rage; drawHpBar(bar, e.hp / e.maxHp, M.name + (e.rage ? ' · RAGE' : '')); }
 }
 
 // ---------- Trading Table at the Shrine: walk up to it to trade cores with friends
@@ -3859,41 +4745,193 @@ function teleportHome(fromDeath = false) {
 }
 
 // ============================================================ remote players
+// v5: a whole body - head, torso, shoulders, arms that bend at the elbow to reach their real hands, hands that
+// point and curl the way theirs do, hips and legs that walk, crouch and tuck when they jump. Motion is smoothed
+// and predicted a little ahead between network updates, so it moves fluidly instead of jumping.
 function makeAvatar(p) {
   const g = new THREE.Group();
   const color = (CORES[p.core] || CORES['Water Core']).color;
-  const headMat = mat(0xf0d6b8);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), headMat);
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.06), glowMat(color));
+  const visorMat = glowMat(color);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 18, 14), skinMat);
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.06), visorMat);
   visor.position.set(0, 0.02, -0.12);
-  head.add(visor);
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.17, 0.5, 4, 10), mat(0x2c1d5c));
-  const hl = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), glowMat(color));
-  const hr = hl.clone();
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.142, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), suitMat);
+  helmet.rotation.x = 0.25;
+  head.add(visor, helmet);
+  const neck = new THREE.Mesh(limbGeo(0.05, 0.045), skinMat);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.26, 4, 14), suitMat);
+  const emblem = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), visorMat);
+  emblem.position.set(0, 0.06, -0.11);
+  emblem.scale.set(1, 1, 0.4);
+  body.add(emblem);
+  const hips = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), suitMat);
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.012, 6, 24), visorMat);
+  belt.rotation.x = Math.PI / 2;
+  const arms = {};
+  const legs = {};
+  for (const side of ['left', 'right']) {
+    const upper = new THREE.Mesh(limbGeo(0.047, 0.041), suitMat);
+    const fore = new THREE.Mesh(limbGeo(0.041, 0.033), suitMat);
+    const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.043, 10, 8), suitMat);
+    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), suitMat);
+    const hand = makeHandModel(side, visorMat, false);
+    g.add(upper, fore, elbow, shoulder, hand.g);
+    arms[side] = { s: side === 'left' ? -1 : 1, upper, fore, elbow, shoulder, hand, el: new V3(), ready: false, pos: new V3(), q: new THREE.Quaternion(), curl: { i: 0.2, g: 0.25, t: 0.2 } };
+    const thigh = new THREE.Mesh(limbGeo(0.068, 0.052), suitMat);
+    const shin = new THREE.Mesh(limbGeo(0.052, 0.04), suitMat);
+    const knee = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), suitMat);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.06, 0.22), bootMat);
+    g.add(thigh, shin, knee, foot);
+    legs[side] = { s: side === 'left' ? -1 : 1, thigh, shin, knee, foot, kn: new V3(), ready: false, ft: new V3() };
+  }
+  // the old glowing hand orbs live on as the gems on the back of each hand
+  const hl = arms.left.hand.gem;
+  const hr = arms.right.hand.gem;
   const tag = makeTextSprite(0.9, 0.16);
   tag.sprite.visible = true;
   drawTextSprite(tag, p.name, '#ffffff', 'rgba(20,10,50,0.7)');
   scene.add(g);
-  g.add(head, body, hl, hr, tag.sprite);
-  p.av = { g, head, visor, body, hl, hr, tag };
+  g.add(head, neck, body, hips, belt, tag.sprite);
+  p.av = { g, head, visor, body, hips, belt, neck, arms, legs, hl, hr, tag, st: { ready: false, bodyYaw: 0, vel: new V3(), lastHead: new V3(), phase: 0, hf: 1.6, air: 0 } };
+}
+const _aq = new THREE.Quaternion();
+const _ae = new THREE.Euler();
+const _hp = new V3();
+function predicted(p, base, vel, out) {
+  const age = Math.min(0.12, now() - (p.rxT || 0));
+  out.copy(base);
+  if (vel) out.addScaledVector(vel, age);
+  return out;
 }
 function updateAvatars(dt) {
+  const t = now();
   for (const p of net.players.values()) {
     if (!p.av || !p.head) continue;
-    const k = clamp(dt * 12, 0, 1);
-    p.av.head.position.lerp(p.head, k);
-    if (p.headQ) p.av.head.quaternion.slerp(p.headQ, k);
-    p.av.body.position.set(p.av.head.position.x, p.av.head.position.y - 0.62 * (p.scale || 1), p.av.head.position.z);
-    p.av.body.scale.setScalar(p.scale || 1);
-    p.av.head.scale.setScalar(p.scale || 1);
-    if (p.l) p.av.hl.position.lerp(p.l, k);
-    if (p.r) p.av.hr.position.lerp(p.r, k);
-    p.av.tag.sprite.position.set(p.av.head.position.x, p.av.head.position.y + 0.35 * (p.scale || 1), p.av.head.position.z);
-    const t = now();
+    const av = p.av;
+    const st = av.st;
+    const S = p.scale || 1;
+    const k = 1 - Math.exp(-dt * 16);
+    // head: smoothed toward where it should be right now
+    predicted(p, p.head, p.headV, _hp);
+    if (!st.ready) { av.head.position.copy(_hp); if (p.headQ) av.head.quaternion.copy(p.headQ); }
+    else av.head.position.lerp(_hp, k);
+    if (p.headQ) av.head.quaternion.slerp(p.headQ, k);
+    av.head.scale.setScalar(S);
+    const H = av.head.position;
+    // how tall they really stand (eye height off the ground), so a kid's avatar is kid-sized
+    const gnd = groundAt(H.x, H.z);
+    const floor = gnd === null ? -1e3 : gnd;
+    const eye = H.y - floor;
+    // (eye height at normal size, remembered as the tallest they've stood; Titan form scales it up)
+    if (!st.ready) st.hf = gnd !== null ? clamp(eye / S, 0.9, 2.1) : 1.6;
+    else if (gnd !== null && st.air < 0.1) {
+      // grow only a little at a time (a jump is not them getting taller); shrink very slowly (a crouch isn't either)
+      const diff = eye / S - st.hf;
+      if (diff > 0 && diff < 0.2) st.hf += Math.min(diff, dt * 0.3);
+      else if (diff < 0) st.hf += Math.max(diff, -dt * 0.01);
+      st.hf = clamp(st.hf, 0.9, 2.1);
+    }
+    const P = clamp(st.hf / 1.6, 0.6, 1.3) * S;
+    // body turns with the head, but lags like a real body (faster when walking)
+    _ae.setFromQuaternion(av.head.quaternion, 'YXZ');
+    const headYaw = _ae.y;
+    st.vel.lerp(_hp.subVectors(H, st.ready ? st.lastHead : H).divideScalar(Math.max(dt, 1e-3)), Math.min(1, dt * 8));
+    st.lastHead.copy(H);
+    const sp = Math.hypot(st.vel.x, st.vel.z);
+    if (!st.ready) st.bodyYaw = headYaw;
+    let dy = Math.atan2(Math.sin(headYaw - st.bodyYaw), Math.cos(headYaw - st.bodyYaw));
+    if (Math.abs(dy) > 0.75) { st.bodyYaw += dy - Math.sign(dy) * 0.75; dy = Math.sign(dy) * 0.75; }
+    st.bodyYaw += dy * Math.min(1, dt * (sp > 0.4 ? 6 : 2));
+    _aq.setFromAxisAngle(_Y, st.bodyYaw);
+    // spine: neck -> chest -> hips
+    const neckTop = H.clone().add(new V3(0, -0.1 * P, 0.03 * P).applyQuaternion(_aq));
+    const chest = H.clone().add(new V3(0, -0.4 * P, 0.06 * P).applyQuaternion(_aq));
+    const hip = H.clone().add(new V3(0, -0.72 * P, 0.07 * P).applyQuaternion(_aq));
+    placeLimb(av.neck, chest.clone().add(new V3(0, 0.16 * P, 0)), neckTop, P);
+    av.body.position.copy(chest);
+    av.body.quaternion.copy(_aq);
+    av.body.scale.set(1.15 * P, P, 0.75 * P);
+    av.hips.position.copy(hip);
+    av.hips.quaternion.copy(_aq);
+    av.hips.scale.set(0.16 * P, 0.1 * P, 0.12 * P);
+    av.belt.position.copy(hip).y += 0.06 * P;
+    av.belt.scale.set(1.05 * P, 0.75 * P, P);
+    // arms reach the real hands
+    for (const side of ['left', 'right']) {
+      const A = av.arms[side];
+      const raw = side === 'left' ? p.l : p.r;
+      const vel = side === 'left' ? p.lV : p.rV;
+      const rq = side === 'left' ? p.lq : p.rq;
+      if (raw) {
+        predicted(p, raw, vel, _hp);
+        if (!A.ready) A.pos.copy(_hp); else A.pos.lerp(_hp, 1 - Math.exp(-dt * 20));
+      }
+      if (rq) { if (!A.ready) A.q.copy(rq); else A.q.slerp(rq, 1 - Math.exp(-dt * 18)); }
+      const shoulder = chest.clone().add(new V3(A.s * 0.19 * P, 0.15 * P, 0).applyQuaternion(_aq));
+      const wrist = new V3(0, ARM.wrist * S, 0).applyQuaternion(A.q).add(A.pos);
+      const pole = new V3(A.s * 0.3, -1, 0.85).applyQuaternion(_aq);
+      const el = solveJoint(shoulder, wrist, ARM.upper * P, ARM.fore * P, pole, new V3());
+      if (!A.ready) A.el.copy(el); else A.el.lerp(el, 1 - Math.exp(-dt * 25));
+      A.ready = true;
+      placeLimb(A.upper, shoulder, A.el, P);
+      placeLimb(A.fore, A.el, wrist, P);
+      A.elbow.position.copy(A.el);
+      A.elbow.scale.setScalar(P);
+      A.shoulder.position.copy(shoulder);
+      A.shoulder.scale.setScalar(P);
+      A.hand.g.position.copy(A.pos);
+      A.hand.g.quaternion.copy(A.q);
+      A.hand.g.scale.setScalar(S);
+      const fc = p.fc;
+      if (fc) {
+        const o = side === 'left' ? 0 : 3;
+        A.curl.i += (fc[o] - A.curl.i) * Math.min(1, dt * 14);
+        A.curl.g += (fc[o + 1] - A.curl.g) * Math.min(1, dt * 14);
+        A.curl.t += (fc[o + 2] - A.curl.t) * Math.min(1, dt * 14);
+      }
+      setCurl(A.hand, A.curl.i, A.curl.g, A.curl.t);
+    }
+    // legs: walk when they move, crouch when they duck, tuck up when they jump or fly
+    const legLen = 0.86 * P;
+    const hipToFloor = hip.y - floor;
+    const airborne = hipToFloor > legLen * 1.08 || !!p.form && (S <= 1.2) && hipToFloor > legLen;
+    st.air += ((airborne ? 1 : 0) - st.air) * Math.min(1, dt * 8);
+    const walking = sp > 0.35 && st.air < 0.5;
+    if (walking) st.phase += dt * Math.min(9, 2.2 + sp * 2.2) / Math.sqrt(P);
+    const dir = sp > 0.05 ? new V3(st.vel.x / sp, 0, st.vel.z / sp) : new V3(0, 0, -1).applyQuaternion(_aq);
+    const stride = clamp(sp * 0.13, 0, 0.3) * P;
+    for (const side of ['left', 'right']) {
+      const L = av.legs[side];
+      const hipJ = hip.clone().add(new V3(L.s * 0.1 * P, -0.04 * P, 0).applyQuaternion(_aq));
+      const ph = st.phase + (L.s > 0 ? Math.PI : 0);
+      const foot = hipJ.clone();
+      foot.y = Math.max(floor, hipJ.y - legLen * 0.995);
+      if (walking) {
+        foot.addScaledVector(dir, Math.sin(ph) * stride);
+        foot.y = floor + Math.max(0, Math.cos(ph)) * 0.11 * P * Math.min(1, sp / 1.5);
+      }
+      // in the air: knees come up
+      const tuck = st.air;
+      foot.y = THREE.MathUtils.lerp(foot.y, hipJ.y - legLen * 0.6, tuck);
+      foot.addScaledVector(new V3(0, 0, 1).applyQuaternion(_aq), tuck * 0.12 * P);
+      if (!L.ready) L.ft.copy(foot); else L.ft.lerp(foot, 1 - Math.exp(-dt * 24));
+      const pole = new V3(0, 0, -1).applyQuaternion(_aq).add(new V3(L.s * 0.15, 0, 0).applyQuaternion(_aq));
+      const kn = solveJoint(hipJ, L.ft, 0.44 * P, 0.43 * P, pole, new V3());
+      if (!L.ready) L.kn.copy(kn); else L.kn.lerp(kn, 1 - Math.exp(-dt * 30));
+      L.ready = true;
+      placeLimb(L.thigh, hipJ, L.kn, P);
+      placeLimb(L.shin, L.kn, L.ft, P);
+      L.knee.position.copy(L.kn);
+      L.knee.scale.setScalar(P);
+      L.foot.position.copy(L.ft).add(new V3(0, 0.025 * P, -0.05 * P).applyQuaternion(_aq));
+      L.foot.quaternion.copy(_aq);
+      L.foot.scale.setScalar(P);
+    }
+    st.ready = true;
+    av.tag.sprite.position.set(H.x, H.y + 0.35 * S, H.z);
     const col = (CORES[p.core] || CORES['Water Core']).color;
-    if (!p.av.pet || p.av.pet.userData.color !== col) { if (p.av.pet) scene.remove(p.av.pet); p.av.pet = makePet(col); }
-    const yaw = p.headQ ? new THREE.Euler().setFromQuaternion(p.headQ, 'YXZ').y : 0;
-    petFollow(p.av.pet, p.av.head.position, yaw, 1, t, (p.scale || 1) > 1.2 || !!p.form);
+    if (!av.pet || av.pet.userData.color !== col) { if (av.pet) scene.remove(av.pet); av.pet = makePet(col); }
+    petFollow(av.pet, H, headYaw, 1, t, S > 1.2 || !!p.form);
     updateKingLook(p, t, dt);
   }
 }
@@ -3915,7 +4953,9 @@ const net = {
   send(msg) {
     msg.from = msg.from || this.myId;
     if (this.isHost) {
-      for (const c of this.conns.values()) if (c.open && (!msg.to || msg.to === c.peer || msg.relay)) c.send(msg);
+      // (only a player id in 'to' makes a message private; meteors and leaps keep a landing spot in 'to')
+      const priv = typeof msg.to === 'string';
+      for (const c of this.conns.values()) if (c.open && (!priv || msg.to === c.peer || msg.relay)) c.send(msg);
     } else if (this.hostConn && this.hostConn.open) this.hostConn.send(msg);
   },
 };
@@ -3930,7 +4970,7 @@ function setStatus(s) { $('status').textContent = s; }
 function onMessage(msg, conn) {
   // the host relays messages meant for others
   if (net.isHost && conn) {
-    if (msg.to && msg.to !== net.myId) {
+    if (typeof msg.to === 'string' && msg.to !== net.myId) {
       const c = net.conns.get(msg.to);
       if (c && c.open) c.send(msg);
       return;
@@ -3966,10 +5006,26 @@ function onMessage(msg, conn) {
     case 'state': {
       const p = net.players.get(msg.from) || addPlayer(msg.from, msg.n);
       p.name = msg.n;
-      p.head = new V3(msg.h[0], msg.h[1], msg.h[2]);
+      {
+        // velocities between updates, so their body can be drawn a little ahead (smooth, not jumpy)
+        const tn = now();
+        const gap = tn - (p.rxT || 0);
+        const nh = new V3(msg.h[0], msg.h[1], msg.h[2]);
+        const nl = new V3(...msg.l);
+        const nr = new V3(...msg.r);
+        const vel = (oldV, nv) => (oldV && gap > 0.02 && gap < 0.5 ? nv.clone().sub(oldV).divideScalar(gap).clampLength(0, 12) : new V3());
+        p.headV = vel(p.head, nh);
+        p.lV = vel(p.l, nl);
+        p.rV = vel(p.r, nr);
+        p.rxT = tn;
+        p.head = nh;
+        p.l = nl;
+        p.r = nr;
+      }
       p.headQ = new THREE.Quaternion(msg.h[3], msg.h[4], msg.h[5], msg.h[6]);
-      p.l = new V3(...msg.l);
-      p.r = new V3(...msg.r);
+      if (msg.lq) p.lq = new THREE.Quaternion(...msg.lq).normalize();
+      if (msg.rq) p.rq = new THREE.Quaternion(...msg.rq).normalize();
+      if (Array.isArray(msg.fc) && msg.fc.length === 6) p.fc = msg.fc.map((x) => clamp(+x || 0, 0, 1));
       p.scale = msg.s;
       p.owned = msg.o || [];
       p.admin = !!msg.a;
@@ -4007,6 +5063,8 @@ function onMessage(msg, conn) {
     case 'meteor': startMeteor(msg); break;
     case 'slam': doSlam(msg); break;
     case 'bfx': onBossFx(msg); break;
+    case 'mact': onMobAct(msg); break;
+    case 'mslam': onMobSlam(msg); break;
     case 'ultgo': runUlt(msg); break;
     case 'strikes': runStrikes(msg); break;
     case 'adminRaid': if (net.isHost && senderIsAdmin(msg.from)) adminStartRaid(); break;
@@ -4231,15 +5289,21 @@ function sendState() {
   const h = headWorld();
   const q = camera.getWorldQuaternion(new THREE.Quaternion());
   const hand = (side, fallback) => (hands[side] ? hands[side].grip.getWorldPosition(new V3()) : fallback);
-  const l = hand('left', h.clone().add(new V3(-0.25, -0.45, 0)));
-  const r = hand('right', h.clone().add(new V3(0.25, -0.45, 0)));
+  const yq = new THREE.Quaternion().setFromAxisAngle(new V3(0, 1, 0), rig.rotation.y);
+  const l = hand('left', h.clone().add(new V3(-0.22, -0.62, -0.12).multiplyScalar(me.scale).applyQuaternion(yq)));
+  const r = hand('right', h.clone().add(new V3(0.22, -0.62, -0.12).multiplyScalar(me.scale).applyQuaternion(yq)));
   const f = (v) => +v.toFixed(3);
+  const lp = myHandPose('left');
+  const rp = myHandPose('right');
+  const qa = (q) => [f(q.x), f(q.y), f(q.z), f(q.w)];
+  const c2 = (v) => Math.round(v * 100) / 100;
   const form = now() < me.titanUntil ? coreInfo().titan.name : now() < me.creatureUntil ? coreInfo().creature : '';
-  net.send({ t: 'state', n: me.name, c: me.core, s: me.scale, a: me.admin, f: form, o: [...me.owned], h: [f(h.x), f(h.y), f(h.z), f(q.x), f(q.y), f(q.z), f(q.w)], l: [f(l.x), f(l.y), f(l.z)], r: [f(r.x), f(r.y), f(r.z)] });
+  net.send({ t: 'state', n: me.name, c: me.core, s: me.scale, a: me.admin, f: form, o: [...me.owned], h: [f(h.x), f(h.y), f(h.z), f(q.x), f(q.y), f(q.z), f(q.w)], l: [f(l.x), f(l.y), f(l.z)], r: [f(r.x), f(r.y), f(r.z)], lq: qa(lp.q), rq: qa(rp.q), fc: [c2(lp.c.i), c2(lp.c.g), c2(lp.c.t), c2(rp.c.i), c2(rp.c.g), c2(rp.c.t)] });
 }
 
 // ============================================================ VR body controls: gestures, arm run, flapping, buttons
-const G = { titanSince: 0, lastPunch: { left: 0, right: 0 }, lastBig: 0, lastGesture: 0, gaps: [], swing: 0, snapReady: true };
+const G = { titanSince: 0, lastPunch: { left: 0, right: 0 }, lastBig: 0, lastGesture: 0, gaps: [], swing: 0, snapReady: true, hvy: 0 };
+const running0 = () => now() < (G.runUntil || 0) || G.swing > 0.3; // arm-running bobs the head: don't count that as a hop
 function handLocal(h) {
   // hand position in the head's frame: forward is -Z, up is +Y (meters)
   return h.grip.position.clone().sub(camera.position).applyQuaternion(camera.quaternion.clone().invert());
@@ -4273,6 +5337,7 @@ function updateVR(dt) {
         if (side === 'right' && edge(5)) startTitan();
         if (side === 'left' && edge(4)) startCreature();
         if (side === 'left' && edge(5)) teleportHome();
+        if (edge(3)) tryJump(); // thumbstick click = jump
       }
       h.btn = pressed;
       const ax = gp.axes.length >= 4 ? [gp.axes[2], gp.axes[3]] : [gp.axes[0] || 0, gp.axes[1] || 0];
@@ -4284,6 +5349,11 @@ function updateVR(dt) {
       }
     }
   }
+  // hop for real = jump (your head goes up fast while you're on the ground)
+  const hy = camera.position.y;
+  if (G.lastHy !== undefined) G.hvy += ((hy - G.lastHy) / Math.max(dt, 1e-3) - G.hvy) * Math.min(1, dt * 25);
+  G.lastHy = hy;
+  if (save.hop !== false && G.hvy > TUNE.hopSpeed && me.grounded && !running0()) tryJump();
   // gestures (work with controllers or bare hands)
   // swinging both arms in opposite directions = running, not punching (Greyson's note)
   // (a clap moves the hands sideways toward each other, so sideways motion never counts as running)
@@ -4398,6 +5468,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyZ') startCreature();
   if (e.code === 'KeyM' && net.mode === 'friends') setMic(!me.mic);
   if (e.code === 'KeyH') teleportHome();
+  if (e.code === 'Space' && !e.repeat && me.creatureUntil <= now()) tryJump();
   if (e.code === 'Tab' || (e.code === 'KeyP' && me.admin)) {
     e.preventDefault();
     if (e.code === 'KeyP') menu('admin');
@@ -4464,13 +5535,21 @@ function physics(dt) {
   if (me.flying) {
     me.vy *= 0.92;
     rig.position.y = Math.max(g === null ? -30 : g, rig.position.y + me.vy * dt);
+    me.grounded = false;
   } else if (g !== null && me.vy <= 0 && rig.position.y <= g + 0.05 && rig.position.y > g - 1.5) {
     rig.position.y = g;
     me.vy = 0;
+    me.grounded = true;
   } else {
     me.vy -= 18 * dt;
     rig.position.y += me.vy * dt;
-    if (g !== null && rig.position.y < g && rig.position.y > g - 1.5) { rig.position.y = g; me.vy = 0; }
+    me.grounded = false;
+    if (g !== null && rig.position.y < g && rig.position.y > g - 1.5) {
+      if (me.vy < -5) buzzBoth(Math.min(0.6, -me.vy * 0.05), 50); // landing thump
+      rig.position.y = g;
+      me.vy = 0;
+      me.grounded = true;
+    }
   }
   if (rig.position.y < -25) {
     hurt(20);
@@ -4541,6 +5620,7 @@ function loop() {
     if (renderer.xr.isPresenting) updateVR(dt);
     else if (desktopMode) updateDesktop(dt);
     physics(dt);
+    updateMyArms(dt);
     if (net.isHost) { hostUpdateEnemies(dt); hostSendEnemies(); hostEvents(now()); }
     updateEnemyVisuals(dt);
     updateShots(dt);
@@ -4650,4 +5730,4 @@ function arrive() {
   if (chestReady()) setTimeout(() => toast('🎁 Your daily chest is ready (wrist > Book)', 4), 4000);
 }
 // for automated tests
-window.__eotf = { gfx, applyGfx, MOBS, activePowers, tradeTable, G, BUNDLES, CORES, POWERS, castPower, doPower, quest, save, ev, startEvent, adminEvent, travelTo, PLACES, fuse, openChest, kingEntrance, aim: (x, y, z) => { const h = headWorld(); const dx = x - h.x; const dz = z - h.z; yaw = Math.atan2(-dx, -dz); pitch = Math.atan2(y - h.y, Math.hypot(dx, dz)); }, BOSSES, spawnBoss, raid, music, onBossFx, hitEnemy, damageEnemy, scene, banner, hazards, adminSpawnBoss, adminStartRaid, renderer, me, net, enemies, hands, TUNE, power1, power3, startTitan, startCreature, roll, menu, wrist, pressAt, groundAt, rig, camera, setTime };
+window.__eotf = { onMessage, tryJump, fpArm, updateMyArms, onMobAct, mobArc, addPlayer, gfx, applyGfx, MOBS, activePowers, tradeTable, G, BUNDLES, CORES, POWERS, castPower, doPower, quest, save, ev, startEvent, adminEvent, travelTo, PLACES, fuse, openChest, kingEntrance, aim: (x, y, z) => { const h = headWorld(); const dx = x - h.x; const dz = z - h.z; yaw = Math.atan2(-dx, -dz); pitch = Math.atan2(y - h.y, Math.hypot(dx, dz)); }, BOSSES, spawnBoss, raid, music, onBossFx, hitEnemy, damageEnemy, scene, banner, hazards, adminSpawnBoss, adminStartRaid, renderer, me, net, enemies, hands, TUNE, power1, power3, startTitan, startCreature, roll, menu, wrist, pressAt, groundAt, rig, camera, setTime };

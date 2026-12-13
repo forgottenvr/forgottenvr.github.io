@@ -1,4 +1,4 @@
-Elements of the Forgotten VR (web game) - v3, 12/12/26 (v1 12/11/26, v2 12/12/26)
+Elements of the Forgotten VR (web game) - v5, 12/12/26 (v1 12/11/26, v2-v4 12/12/26)
 Game idea and design by Greyson.
 
 Files: index.html (start screen), js/game.js (the whole game), vendor/ (three.js 0.187, PeerJS), manifest + icons (for the Meta store later).
@@ -37,3 +37,18 @@ Realism: real sky with sun, drifting clouds and stars at night; ocean with rolli
 rugged layered cliffs; patchy ground; 2,700 clumps of grass swaying in the wind; layered pines and leafy trees;
 clouds drifting below the islands; a waterfall off Water Island and a lava fall off Fire Island; bird flocks by day;
 pollen by day and fireflies at night; film-style lighting; nature sounds (wind, waves, birds, crickets; on/off in Settings).
+
+v5 (12/12/26, late): real arms, realistic monsters, everyone jumps.
+Arms: your arms now have shoulders and elbows that bend naturally to reach your hands, and gloved hands with fingers
+that curl when you squeeze the grip or pull the trigger. Friends now see a whole body: head, chest, arms that bend at
+the elbow to reach their real hands (pointing and curling like theirs), and legs that walk, crouch and tuck up when they
+jump. Their movement is smoothed and predicted between network updates, so it flows instead of stepping.
+Monsters rebuilt like the bosses: real bodies on joints (legs, arms, claws, wings, tails), breathing, heads that turn to
+watch you, footstep dust, a flinch when hit, rage at half health (red glow, roar, faster), Brute ground-pounds, Crab claw
+snaps (and they scuttle sideways), Hawk wing flaps that ripple and fold into a dive, Shade floating robes and claws.
+Beaten monsters burn away into embers and rise back out of the ground in a light beam.
+Jumping: every monster leaps at you (it crouches and the landing spot glows first, so you can dodge); bosses crouch
+and leap across their island and slam down where you were. You can jump too: click either thumbstick, or hop for real
+with the headset on (Settings > Hop to jump), or Space on a computer.
+Fix: friends now see boss rock throws, Imp fireballs and meteor showers (they were only showing for the host).
+Tuning: TUNE.jumpSpeed and TUNE.hopSpeed at the top of js/game.js; monster jumps in MOBS (jump: min, max, h, dur, every, r, dmg).
