@@ -1,4 +1,4 @@
-Elements of the Forgotten VR (web game) - v2, 12/12/26 (v1 was 12/11/26)
+Elements of the Forgotten VR (web game) - v3, 12/12/26 (v1 12/11/26, v2 12/12/26)
 Game idea and design by Greyson.
 
 Files: index.html (start screen), js/game.js (the whole game), vendor/ (three.js 0.187, PeerJS), manifest + icons (for the Meta store later).
@@ -15,3 +15,14 @@ use their big move (Meteor Rain, Tsunami - find the gap, Rock Spikes, Thundersto
 dissolve into embers when beaten (everyone who hit it gets the coins), and rise back in a light beam 45 s later.
 Boss music (made in code, Music on/off on the wrist), damage numbers, big banners. Admin > Spawn Boss picks any boss or starts a raid.
 Boss settings are in BOSSES and RAID near the top of the boss section in js/game.js.
+
+v3 (12/12/26 night): Greyson's Roblox updates brought into VR.
+All 17 Roblox cores (Titan Core + 7 fusion cores added), each with its own 3 powers from Roblox (51 powers),
+its own Titan form name and passive (heal, burn, armor, shock, ghost, speed...) and its own creature (with a roar).
+Punch right = power 1 (a quick core shot fires while it recharges), punch left = power 2, push = power 3.
+Fusion Altar at the Shrine (touch it, or Cores > Fusion): two cores you own + 75 coins.
+Wrist menu: Book (3 daily quests, 11 badges, daily chest with a 7-day streak), Travel (every island, the arena, or a friend),
+Settings (hand powers, arm run, mic, music). World events: Double Coins, Coin Rain, Meteor Storm, Night of Power
+(first about 5 min in, then every 8 min; admin can start one). Pets follow everyone. Greyson (admin) gets the crown,
+golden wings, rainbow trail and THE BOSS title, core orbs circling him, and a grand entrance. +5 coins a minute for playing.
+Core list and powers: CORES and POWERS in js/game.js.

@@ -35,19 +35,32 @@ const BUNDLES = [
 ];
 
 // ============================================================ cores (same family as the Roblox game)
+// Every core from Greyson's Roblox game: its 3 powers (p), Titan form and creature.
+// dmg = the quick core shot (punch when power 1 is charging). cd = cooldown seconds for powers 1-3.
 const CORES = {
-  'Water Core':    { color: 0x0096ff, rarity: 'Common',    odds: 30, dmg: 16, p2: 'Heal',          creature: 'Mega Shark' },
-  'Fire Core':     { color: 0xff5a00, rarity: 'Rare',      odds: 25, dmg: 20, p2: 'Flame Dash',    creature: 'Fire Dragon' },
-  'Earth Core':    { color: 0x8a5a2b, rarity: 'Epic',      odds: 15, dmg: 22, p2: 'Rock Wall',     creature: 'Rock Golem' },
-  'Spider Core':   { color: 0x7a1fbf, rarity: 'Epic',      odds: 12, dmg: 18, p2: 'Web Shot',      creature: 'Giant Spider' },
-  'Electric Core': { color: 0xffe600, rarity: 'Legendary', odds: 8,  dmg: 22, p2: 'Chain Lightning', creature: 'Thunder Wolf' },
-  'Dimension Core':{ color: 0xb400ff, rarity: 'Legendary', odds: 5,  dmg: 24, p2: 'Blink',         creature: 'Void Wraith' },
-  'Gravity Core':  { color: 0x5050ff, rarity: 'Mythic',    odds: 3,  dmg: 26, p2: 'Gravity Pull',  creature: 'Star Whale' },
-  'Teleport Core': { color: 0x00ffc8, rarity: 'Mythic',    odds: 2,  dmg: 26, p2: 'Teleport',      creature: 'Phase Fox' },
-  'Admin Core':    { color: 0xffffff, rarity: 'OP',        odds: 0,  dmg: 50, p2: 'Meteor Shower', creature: 'Golden Phoenix', admin: true },
+  'Water Core':    { color: 0x0096ff, rarity: 'Common',    odds: 30, dmg: 16, p: ['Heal', 'TidalWave', 'Whirlpool'], cd: [8, 10, 14], titan: { name: 'Tsunami Titan', passive: 'Heal' }, creature: 'Mega Shark' },
+  'Fire Core':     { color: 0xff5a00, rarity: 'Rare',      odds: 25, dmg: 20, p: ['Fireball', 'FlameDash', 'InfernoRing'], cd: [3, 8, 12], titan: { name: 'Inferno Titan', passive: 'Burn' }, creature: 'Fire Dragon' },
+  'Earth Core':    { color: 0x8a5a2b, rarity: 'Epic',      odds: 15, dmg: 22, p: ['RockWall', 'Quake', 'BoulderThrow'], cd: [6, 10, 9], titan: { name: 'Mountain Titan', passive: 'Armor' }, creature: 'Rock Golem' },
+  'Spider Core':   { color: 0x7a1fbf, rarity: 'Epic',      odds: 12, dmg: 18, p: ['SpiderArms', 'WebShot', 'Spiderlings'], cd: [10, 7, 10], titan: { name: 'Spider Queen Titan', passive: 'Poison' }, creature: 'Giant Spider' },
+  'Electric Core': { color: 0xffe600, rarity: 'Legendary', odds: 8,  dmg: 22, p: ['Zap', 'ChainLightning', 'ThunderStrike'], cd: [8, 9, 12], titan: { name: 'Thunder Titan', passive: 'Shock' }, creature: 'Thunder Wolf' },
+  'Dimension Core':{ color: 0xb400ff, rarity: 'Legendary', odds: 5,  dmg: 24, p: ['Vanish', 'Swap', 'PortalTrap'], cd: [12, 12, 12], titan: { name: 'Phantom Titan', passive: 'Ghost' }, creature: 'Shadow Panther' },
+  'Gravity Core':  { color: 0x5050ff, rarity: 'Mythic',    odds: 3,  dmg: 26, p: ['MoonJump', 'BlackHole', 'GravitySlam'], cd: [10, 14, 12], titan: { name: 'Moon Titan', passive: 'Jump' }, creature: 'Moon Beast' },
+  'Teleport Core': { color: 0x00ffc8, rarity: 'Mythic',    odds: 2,  dmg: 26, p: ['Blink', 'Recall', 'BlinkStrike'], cd: [4, 8, 10], titan: { name: 'Warp Titan', passive: 'Speed' }, creature: 'Blink Fox' },
+  'Titan Core':    { color: 0xff003c, rarity: 'OP',        odds: 1,  dmg: 30, p: ['TitanStomp', 'TitanRoar', 'TitanFist'], cd: [6, 10, 10], titan: { name: 'Colossal Titan', passive: 'Armor', size: 4 }, creature: 'Behemoth' },
+  'Admin Core':    { color: 0xffffff, rarity: 'OP',        odds: 0,  dmg: 50, p: ['AdminPower', 'MeteorShower', 'Supernova'], cd: [2, 8, 12], titan: { name: 'Celestial Titan', passive: 'Royal', size: 5 }, creature: 'Golden Phoenix', admin: true },
+  // Fusion cores: made at the Fusion Altar from two cores you own (75 coins)
+  'Steam Core':    { color: 0xe1e1eb, rarity: 'Fusion', odds: 0, dmg: 22, fusion: ['Fire Core', 'Water Core'], p: ['SteamJet', 'FogCloak', 'Geyser'], cd: [4, 12, 12], titan: { name: 'Steam Titan', passive: 'Burn' }, creature: 'Steam Serpent' },
+  'Magma Core':    { color: 0xff3c00, rarity: 'Fusion', odds: 0, dmg: 24, fusion: ['Fire Core', 'Earth Core'], p: ['LavaBall', 'Eruption', 'MagmaArmor'], cd: [4, 10, 16], titan: { name: 'Volcano Titan', passive: 'Burn' }, creature: 'Lava Hound' },
+  'Venom Core':    { color: 0x78ff3c, rarity: 'Fusion', odds: 0, dmg: 22, fusion: ['Spider Core', 'Fire Core'], p: ['PoisonSpit', 'ToxicCloud', 'VenomFangs'], cd: [3, 11, 10], titan: { name: 'Toxic Titan', passive: 'Poison' }, creature: 'Venom Scorpion' },
+  'Storm Core':    { color: 0x5a8cff, rarity: 'Fusion', odds: 0, dmg: 24, fusion: ['Water Core', 'Electric Core'], p: ['HailStorm', 'Tornado', 'Thunderclap'], cd: [6, 12, 11], titan: { name: 'Hurricane Titan', passive: 'Pull' }, creature: 'Thunderbird' },
+  'Void Core':     { color: 0x46006e, rarity: 'Fusion', odds: 0, dmg: 26, fusion: ['Dimension Core', 'Gravity Core'], p: ['VoidOrb', 'ShadowStep', 'EventHorizon'], cd: [5, 10, 16], titan: { name: 'Void Titan', passive: 'Ghost' }, creature: 'Void Dragon' },
+  'Warp Core':     { color: 0x00c8ff, rarity: 'Fusion', odds: 0, dmg: 26, fusion: ['Teleport Core', 'Electric Core'], p: ['WarpBolt', 'PhaseDash', 'PortalBarrage'], cd: [3, 7, 12], titan: { name: 'Rift Titan', passive: 'Speed' }, creature: 'Warp Fox' },
+  'Colossus Core': { color: 0xa02814, rarity: 'Fusion', odds: 0, dmg: 30, fusion: ['Titan Core', 'Earth Core'], p: ['MountainCrush', 'ColossusCharge', 'Earthshatter'], cd: [6, 9, 12], titan: { name: 'Colossus King', passive: 'Armor', size: 4 }, creature: 'War Mammoth' },
 };
 const CORE_NAMES = Object.keys(CORES);
-const PLAYABLE = CORE_NAMES.filter((n) => !CORES[n].admin);
+const PLAYABLE = CORE_NAMES.filter((n) => !CORES[n].admin && !CORES[n].fusion); // what the altar can roll
+const GIVEABLE = CORE_NAMES.filter((n) => !CORES[n].admin);
+const MAIN_CORES = CORE_NAMES.filter((n) => !CORES[n].fusion);
 const short = (n) => n.replace(' Core', '');
 
 // ============================================================ save (on this headset / computer)
@@ -507,16 +520,52 @@ function pageButtons() {
     case 'home': {
       const list = [
         { t: 'CORES', go: () => menu('cores') },
-        { t: 'TRADE', go: () => (net.players.size ? menu('tradePlayer') : toast('No one else here to trade with')) },
-        { t: me.handPowers ? 'HAND POWERS: ON' : 'HAND POWERS: OFF', go: () => { me.handPowers = !me.handPowers; menu('home'); } },
-        { t: me.armRun ? 'ARM RUN: ON' : 'ARM RUN: OFF', go: () => { me.armRun = !me.armRun; menu('home'); } },
-        { t: inFriends ? (me.mic ? '🎤 MIC: ON' : '🔇 MIC: OFF') : 'NO VOICE HERE', go: () => { if (inFriends) setMic(!me.mic); } },
-        { t: 'GO HOME', go: () => teleportHome() },
-        { t: music.on ? '🎵 MUSIC: ON' : '🎵 MUSIC: OFF', go: () => { music.on = !music.on; save.music = music.on; persist(); if (!music.on) music.set(null); menu('home'); } },
+        { t: chestReady() ? '📖 BOOK 🎁' : '📖 BOOK', go: () => menu('book') },
+        { t: '🧭 TRAVEL', go: () => menu('travel') },
+        { t: '🛒 SHOP', go: () => menu('shop') },
+        { t: 'TRADE', go: () => (net.players.size ? menu('tradePlayer', { p: 0 }) : toast('No one else here to trade with')) },
+        { t: '⚙ SETTINGS', go: () => menu('settings') },
       ];
       if (me.admin) list.push({ t: '👑 ADMIN', go: () => menu('admin') });
-      list.push({ t: '🛒 SHOP', go: () => menu('shop') });
       list.push({ t: 'LEAVE GAME', go: () => location.reload() });
+      return btns(list);
+    }
+    case 'settings':
+      return btns([
+        { t: me.handPowers ? 'HAND POWERS: ON' : 'HAND POWERS: OFF', go: () => { me.handPowers = !me.handPowers; menu('settings'); } },
+        { t: me.armRun ? 'ARM RUN: ON' : 'ARM RUN: OFF', go: () => { me.armRun = !me.armRun; menu('settings'); } },
+        { t: inFriends ? (me.mic ? '🎤 MIC: ON' : '🔇 MIC: OFF') : 'NO VOICE HERE', go: () => { if (inFriends) setMic(!me.mic); menu('settings'); } },
+        { t: music.on ? '🎵 MUSIC: ON' : '🎵 MUSIC: OFF', go: () => { music.on = !music.on; save.music = music.on; persist(); if (!music.on) music.set(null); menu('settings'); } },
+        { t: '◀ BACK', full: true, go: () => menu('home') },
+      ]);
+    case 'book':
+      return [
+        { t: chestReady() ? '🎁 OPEN DAILY CHEST' : '🎁 Chest: back tomorrow', go: chestReady() ? () => openChest() : null, x: 20, y: 470, w: 472, h: 70 },
+        { t: '🏅 BADGES', go: () => menu('badges'), x: 20, y: 552, w: 231, h: 70 },
+        { t: '◀ BACK', go: () => menu('home'), x: 261, y: 552, w: 231, h: 70 },
+      ];
+    case 'badges':
+      return [{ t: '◀ BACK', go: () => menu('book'), x: 20, y: 560, w: 472, h: 64 }];
+    case 'travel': {
+      const list = PLACES.map((pl) => ({ t: pl.n, go: () => travelTo(pl) }));
+      list.push({ t: net.players.size ? '👥 TO A FRIEND' : '', go: net.players.size ? () => menu('travelFriend') : null });
+      list.push({ t: '◀ BACK', full: true, go: () => menu('home') });
+      return btns(list);
+    }
+    case 'travelFriend': {
+      const list = [...net.players.values()].filter((p) => p.head).slice(0, 6).map((p) => ({ t: p.name, go: () => travelTo({ n: p.name, x: p.head.x + 1.5, z: p.head.z + 1.5 }) }));
+      list.push({ t: '◀ BACK', full: true, go: () => menu('travel') });
+      return btns(list);
+    }
+    case 'fusion': {
+      const fusions = CORE_NAMES.filter((n) => CORES[n].fusion);
+      const list = fusions.map((n) => {
+        const C = CORES[n];
+        const have = me.owned.has(n);
+        const can = C.fusion.every((x) => me.owned.has(x));
+        return { t: `${have ? '✓ ' : can ? '' : '🔒 '}${short(n)} = ${C.fusion.map(short).join('+')}`, color: C.color, go: () => fuse(n) };
+      });
+      list.push({ t: '◀ BACK', go: () => menu('cores') });
       return btns(list);
     }
     case 'shop': {
@@ -542,7 +591,8 @@ function pageButtons() {
       while (list.length < 4) list.push({ t: '', go: null });
       list.push({ t: `ROLL (${ROLL_COST} coins)`, go: () => roll() });
       list.push({ t: owned.length > (page + 1) * 4 ? 'MORE ▶' : '', go: owned.length > (page + 1) * 4 ? () => menu('cores', { p: page + 1 }) : null });
-      list.push({ t: '◀ BACK', full: true, go: () => (page ? menu('cores', { p: page - 1 }) : menu('home')) });
+      list.push({ t: `⚗ FUSION (${FUSE_COST})`, go: () => menu('fusion') });
+      list.push({ t: '◀ BACK', go: () => (page ? menu('cores', { p: page - 1 }) : menu('home')) });
       return btns(list);
     }
     case 'tradePlayer':
@@ -553,16 +603,20 @@ function pageButtons() {
     }
     case 'tradeGive': {
       const mine = CORE_NAMES.filter((n) => me.owned.has(n) && !CORES[n].admin);
-      const list = mine.slice(0, 6).map((n) => ({ t: 'Give ' + short(n), color: CORES[n].color, go: () => menu('tradeWant', { ...d, give: n }) }));
-      list.push({ t: '◀ BACK', full: true, go: () => menu('tradePlayer') });
+      const pg = d.p || 0;
+      const list = mine.slice(pg * 6, pg * 6 + 6).map((n) => ({ t: 'Give ' + short(n), color: CORES[n].color, go: () => menu('tradeWant', { ...d, give: n, p: 0 }) }));
+      if (mine.length > 6) list.push({ t: 'MORE ▶', go: () => menu('tradeGive', { ...d, p: (pg + 1) * 6 < mine.length ? pg + 1 : 0 }) });
+      list.push({ t: '◀ BACK', go: () => menu('tradePlayer') });
       return btns(list);
     }
     case 'tradeWant': {
       const them = net.players.get(d.to);
       const theirs = (them ? them.owned : []).filter((n) => CORES[n] && !CORES[n].admin);
-      const list = theirs.slice(0, 6).map((n) => ({ t: 'Want ' + short(n), color: CORES[n].color, go: () => sendTrade(d.to, d.give, n) }));
+      const pg = d.p || 0;
+      const list = theirs.slice(pg * 6, pg * 6 + 6).map((n) => ({ t: 'Want ' + short(n), color: CORES[n].color, go: () => sendTrade(d.to, d.give, n) }));
       if (!theirs.length) list.push({ t: 'They have no cores to trade', go: null });
-      list.push({ t: '◀ BACK', full: true, go: () => menu('tradeGive', d) });
+      if (theirs.length > 6) list.push({ t: 'MORE ▶', go: () => menu('tradeWant', { ...d, p: (pg + 1) * 6 < theirs.length ? pg + 1 : 0 }) });
+      list.push({ t: '◀ BACK', go: () => menu('tradeGive', { ...d, p: 0 }) });
       return btns(list);
     }
     case 'tradeAsk':
@@ -588,13 +642,14 @@ function pageButtons() {
     case 'spawnBoss': {
       const list = BOSS_ORDER.map((k) => ({ t: BOSSES[k].name, color: BOSSES[k].color, go: () => adminSpawnBoss(k) }));
       list.push({ t: '⚔ START RAID', go: () => { adminStartRaid(); menu('admin'); } });
+      list.push({ t: '🌟 START EVENT', go: () => { adminEvent(); menu('admin'); } });
       list.push({ t: '◀ BACK', go: () => menu('admin') });
       return btns(list);
     }
     case 'giveCore': {
-      const list = PLAYABLE.slice(d.p * 6, d.p * 6 + 6).map((n) => ({ t: 'Give ' + short(n), color: CORES[n].color, go: () => adminGive(d.to, n) }));
+      const list = GIVEABLE.slice(d.p * 6, d.p * 6 + 6).map((n) => ({ t: 'Give ' + short(n), color: CORES[n].color, go: () => adminGive(d.to, n) }));
       list.push({ t: d.p ? '◀ PREV' : '◀ BACK', go: () => (d.p ? menu('giveCore', { ...d, p: d.p - 1 }) : menu('givePlayer')) });
-      list.push({ t: PLAYABLE.length > (d.p + 1) * 6 ? 'MORE ▶' : '', go: PLAYABLE.length > (d.p + 1) * 6 ? () => menu('giveCore', { ...d, p: d.p + 1 }) : null });
+      list.push({ t: GIVEABLE.length > (d.p + 1) * 6 ? 'MORE ▶' : '', go: GIVEABLE.length > (d.p + 1) * 6 ? () => menu('giveCore', { ...d, p: d.p + 1 }) : null });
       return btns(list);
     }
     default:
@@ -656,6 +711,29 @@ function drawWrist(target = wrist.canvas) {
     });
     c.fillStyle = '#ffcd3c';
     if (b.coins) c.fillText(`• +${b.coins} bonus coins`, 26, 262 + b.cores.length * 36);
+  }
+  if (wrist.page === 'book') {
+    c.fillStyle = '#ffffff';
+    c.font = 'bold 28px system-ui, sans-serif';
+    c.fillText("📖 Today's quests", 26, 222);
+    c.font = '23px system-ui, sans-serif';
+    todaysQuests().forEach((q, i) => {
+      const Q = QUESTS[q.id];
+      c.fillStyle = q.done ? '#4cff7a' : '#ffffff';
+      c.fillText(`${q.done ? '✓' : '•'} ${Q.t}`, 26, 262 + i * 58, W - 52);
+      c.fillStyle = q.done ? '#4cff7a' : '#ffcd3c';
+      c.fillText(q.done ? `Done! +${Q.r}` : `${q.prog}/${Q.goal}  ·  ${Q.r} coins`, 46, 288 + i * 58);
+    });
+    c.fillStyle = '#b9acd9';
+    c.fillText(`🏅 ${save.badges.length}/${Object.keys(BADGES).length} badges · chest streak ${save.daily.streak || 0} day${save.daily.streak === 1 ? '' : 's'}`, 26, 448);
+  }
+  if (wrist.page === 'badges') {
+    c.font = '21px system-ui, sans-serif';
+    Object.entries(BADGES).forEach(([id, b], i) => {
+      const got = save.badges.includes(id);
+      c.fillStyle = got ? '#ffcd3c' : '#7a6fa0';
+      c.fillText(`${got ? '🏅' : '🔒'} ${b.n}: ${b.t}`, 26, 206 + i * 32, W - 52);
+    });
   }
   if (wrist.page === 'tradeAsk') {
     const d = wrist.data;
@@ -743,7 +821,10 @@ function roll() {
     me.owned.add(got);
     toast(`NEW CORE! ${got} (${CORES[got].rarity})`, 4);
     sfx('coin');
+    badge('FirstCore');
+    checkCollector();
   }
+  quest('Roll');
   persist();
   menu('cores');
 }
@@ -757,6 +838,7 @@ function buyBundle(b) {
   sfx('coin');
   burst(headWorld(), CORES[b.cores[b.cores.length - 1]].color, 40, 5);
   toast(`🎉 Got the ${b.name}!`, 4);
+  checkCollector();
   menu('cores');
 }
 let pendingTrade = null;
@@ -1769,6 +1851,7 @@ function hitEnemy(id, dmg) {
     const B = BOSSES[e.type];
     const p = e.mesh.position;
     damageNumber(new V3(p.x + rand(-1, 1), p.y + B.h * rand(0.6, 0.9) + (B.hover || 0), p.z + rand(-1, 1)), Math.round(dmg));
+    quest('BossDamage', Math.round(dmg));
   }
   if (net.isHost) damageEnemy(id, dmg, net.myId);
   else net.send({ t: 'hit', id, dmg, by: net.myId });
@@ -1786,10 +1869,16 @@ function onKill(k) {
   }
   const mine = k.all ? k.all.includes(net.myId) : k.by === net.myId;
   if (mine) {
-    me.coins += k.reward;
-    persist();
+    const amt = k.reward * coinMul();
+    me.coins += amt;
     sfx('coin');
-    toast(k.kind === 'boss' ? `BOSS DOWN! +${k.reward} coins` : `+${k.reward} coins`);
+    toast(k.kind === 'boss' ? `BOSS DOWN! +${amt} coins` : `+${amt} coins`);
+    if (k.kind === 'boss') {
+      quest('Boss');
+      badge('BossSlayer');
+      if (e && e.type === 'titan') { quest('Raid'); badge('RaidChampion'); }
+    }
+    persist();
   }
   if (k.kind === 'boss') { sfx('boom'); buzzBoth(0.7, 300); }
 }
@@ -2009,6 +2098,11 @@ function updateMusic(dt) {
 
 function hurt(n) {
   if (me.god || now() < me.deadUntil) return;
+  const t = now();
+  const P = t < me.titanUntil ? coreInfo().titan.passive : '';
+  if (t < (me.ghostUntil || 0) || P === 'Ghost') n *= 0.4;
+  if (t < (me.armorUntil || 0) || P === 'Armor' || P === 'Royal') n *= 0.5;
+  me.lastHurt = t;
   me.hp -= n;
   sfx('hurt');
   buzz('left', 0.8, 120);
@@ -2065,13 +2159,20 @@ function fireShot(origin, dir, coreName, mine, dmg) {
   m.position.copy(origin);
   m.scale.setScalar(me.scale && mine ? me.scale : 1);
   scene.add(m);
-  shots.push({ m, v: dir.clone().normalize().multiplyScalar(30), life: 2.2, mine, dmg, core: coreName });
+  shots.push({ m, v: dir.clone().normalize().multiplyScalar(30), life: 2.2, mine, dmg, core: coreName, color });
   sfx('shot');
 }
 function updateShots(dt) {
   for (let i = shots.length - 1; i >= 0; i--) {
     const s = shots[i];
     s.life -= dt;
+    if (s.homing && s.mine) {
+      const t = enemiesNear(s.m.position, 18)[0];
+      if (t) {
+        const want = t.e.mesh.position.clone().setY(t.e.mesh.position.y + (t.e.kind === 'boss' ? BOSSES[t.e.type].h * 0.5 : 0)).sub(s.m.position).normalize().multiplyScalar(s.v.length());
+        s.v.lerp(want, Math.min(1, dt * 4));
+      }
+    }
     s.m.position.addScaledVector(s.v, dt);
     let hit = false;
     if (s.mine) {
@@ -2082,69 +2183,26 @@ function updateShots(dt) {
         const c = hs ? hs.c : e.mesh.position;
         if (s.m.position.distanceTo(c) < r + 0.3 * s.m.scale.x) {
           hitEnemy(e.id, s.dmg);
-          if (s.core === 'Spider Core') e.webbed = now() + 3;
+          if (s.slow) e.webbed = now() + 3;
           hit = true;
           break;
         }
       }
     }
     if (hit || s.life <= 0 || s.m.position.y < -15) {
-      if (hit) burst(s.m.position, shotMat((CORES[s.core] || CORES['Water Core']).color).color, 8, 3);
+      if (hit) burst(s.m.position, s.color !== undefined ? s.color : (CORES[s.core] || CORES['Water Core']).color, 8 + Math.round(s.m.scale.x * 4), 3);
       scene.remove(s.m);
       shots.splice(i, 1);
     }
   }
 }
 const ready = (k, secs) => me.unlimited || now() >= me.cd[k] ? ((me.cd[k] = now() + (me.unlimited ? 0.15 : secs)), true) : false;
-const dmgMul = () => (now() < me.titanUntil ? 1.5 : 1) * (now() < me.creatureUntil ? 1.25 : 1);
+const dmgMul = () => (now() < me.titanUntil ? 1.5 : 1) * (now() < me.creatureUntil ? 1.25 : 1) * (ev.k === 'night' && now() < ev.until ? 1.5 : 1);
+const speedMul = () => {
+  const P = now() < me.titanUntil ? coreInfo().titan.passive : '';
+  return (me.speedy ? 3 : 1) * (P === 'Speed' || P === 'Jump' ? 1.5 : 1);
+};
 
-function power1(origin, dir) {
-  if (!ready('p1', 0.45)) return;
-  const dmg = Math.round(coreInfo().dmg * dmgMul());
-  fireShot(origin, dir, me.core, true, dmg);
-  net.send({ t: 'shot', o: origin.toArray().map((v) => +v.toFixed(2)), d: dir.toArray().map((v) => +v.toFixed(3)), c: me.core, s: me.scale });
-}
-function power2(origin, dir) {
-  if (!ready('p2', 6)) return toast('Power 2 is charging');
-  const p = coreInfo().p2;
-  sfx('power');
-  const flat = new V3(dir.x, 0, dir.z).normalize();
-  const near = (range) => [...enemies.values()].filter((e) => e.alive && e.mesh.position.distanceTo(headWorld()) < range * me.scale);
-  switch (p) {
-    case 'Heal': me.hp = Math.min(me.maxHp, me.hp + 35); toast('Healed +35'); burst(headWorld(), 0x4cff7a, 16, 2); break;
-    case 'Flame Dash': moveRig(flat.multiplyScalar(7 * me.scale)); for (const e of near(5)) hitEnemy(e.id, 25 * dmgMul()); burst(feetWorld(), 0xff5a00, 24, 4); break;
-    case 'Rock Wall': makeWall(); break;
-    case 'Web Shot': for (let i = -1; i <= 1; i++) { const d = dir.clone().applyAxisAngle(new V3(0, 1, 0), i * 0.15); power1Free(origin, d, 'Spider Core', 10); } break;
-    case 'Chain Lightning': near(16).slice(0, 4).forEach((e) => { hitEnemy(e.id, 22 * dmgMul()); zap(origin, e.mesh.position); }); break;
-    case 'Blink': moveRig(flat.multiplyScalar(9 * me.scale)); burst(headWorld(), 0xb400ff, 20, 3); break;
-    case 'Gravity Pull': near(14).forEach((e) => { hitEnemy(e.id, 18 * dmgMul()); zap(origin, e.mesh.position); }); burst(headWorld(), 0x5050ff, 30, 6); break;
-    case 'Teleport': moveRig(flat.multiplyScalar(14 * me.scale)); burst(headWorld(), 0x00ffc8, 20, 3); break;
-    case 'Meteor Shower':
-      for (let i = 0; i < 6; i++) {
-        const at = headWorld().addScaledVector(flat, 10 + i * 2).add(new V3(rand(-4, 4), 0, rand(-4, 4)));
-        setTimeout(() => {
-          burst(new V3(at.x, 0.5, at.z), 0xffffff, 20, 5);
-          sfx('boom');
-          for (const e of enemies.values()) if (e.alive && Math.hypot(e.mesh.position.x - at.x, e.mesh.position.z - at.z) < 5) hitEnemy(e.id, 40);
-        }, 300 + i * 200);
-      }
-      break;
-  }
-  net.send({ t: 'fx', k: 'p2', at: headWorld().toArray(), c: me.core });
-}
-function power1Free(origin, dir, coreName, dmg) {
-  fireShot(origin, dir, coreName, true, dmg);
-  net.send({ t: 'shot', o: origin.toArray(), d: dir.toArray(), c: coreName, s: me.scale });
-}
-function power3() {
-  if (!ready('p3', 10)) return toast('Power 3 is charging');
-  sfx('boom');
-  const c = feetWorld();
-  const range = (CORES[me.core].admin ? 16 : 10) * me.scale;
-  ring(c, coreInfo().color, range);
-  for (const e of enemies.values()) if (e.alive && Math.hypot(e.mesh.position.x - c.x, e.mesh.position.z - c.z) < range) hitEnemy(e.id, Math.round((CORES[me.core].admin ? 60 : 35) * dmgMul()));
-  net.send({ t: 'fx', k: 'ring', at: c.toArray(), c: me.core, r: range });
-}
 function ring(center, color, range) {
   const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.15, 6, 40), new THREE.MeshBasicMaterial({ color, transparent: true }));
   m.rotation.x = Math.PI / 2;
@@ -2167,35 +2225,838 @@ function zap(from, to) {
   setTimeout(() => scene.remove(line), 180);
 }
 const walls = [];
-function makeWall() {
-  const f = forwardFlat();
-  const p = feetWorld().addScaledVector(f, 3 * me.scale);
-  const wall = new THREE.Mesh(new THREE.BoxGeometry(5 * me.scale, 3 * me.scale, 0.8 * me.scale), mat(0x8a6a44, { flatShading: true }));
-  wall.position.set(p.x, 1.5 * me.scale, p.z);
+// ============================================================ powers: every core's own 3 powers (from the Roblox game)
+// Punch right / right trigger = power 1 (a quick core shot fires while it's charging), punch left = power 2,
+// push both hands = power 3. Damage is a little higher than Roblox because bosses have Roblox health.
+const POWERS = {
+  Heal: { k: 'heal', amt: 35 },
+  Fireball: { k: 'shot', dmg: 30, size: 2.2, speed: 28 },
+  RockWall: { k: 'wall' },
+  SpiderArms: { k: 'cone', range: 6, dmg: 24 },
+  Zap: { k: 'chain', n: 1, range: 20, dmg: 24 },
+  Vanish: { k: 'blink', dist: 6, ghost: 4 },
+  MoonJump: { k: 'jump', vy: 13 },
+  Blink: { k: 'blink', dist: 9 },
+  TitanStomp: { k: 'ring', range: 9, dmg: 48 },
+  AdminPower: { k: 'shot', dmg: 60, size: 2.6, speed: 40, color: 0xffffff },
+  TidalWave: { k: 'cone', range: 14, dmg: 22, ang: 0.7, color: 0x2fb7ff },
+  FlameDash: { k: 'dash', dist: 7, dmg: 26 },
+  Quake: { k: 'ring', range: 11, dmg: 24 },
+  WebShot: { k: 'shot', dmg: 12, n: 3, spread: 0.15, slow: true, color: 0xf0f0f0 },
+  ChainLightning: { k: 'chain', n: 4, range: 16, dmg: 22 },
+  Swap: { k: 'blink', dist: 12 },
+  BlackHole: { k: 'zone', at: 'ahead', ahead: 8, r: 6, dps: 22, dur: 3, pull: true, color: 0x22104a },
+  Recall: { k: 'recall', heal: 20 },
+  TitanRoar: { k: 'ring', range: 13, dmg: 30 },
+  MeteorShower: { k: 'rain', count: 6, dist: 12, spread: 5, dmg: 40, color: 0xffffff },
+  Whirlpool: { k: 'zone', at: 'self', r: 6, dps: 14, dur: 4, color: 0x2fb7ff },
+  InfernoRing: { k: 'ring', range: 10, dmg: 36 },
+  BoulderThrow: { k: 'shot', dmg: 36, size: 3, speed: 20, color: 0x7a5a3a },
+  Spiderlings: { k: 'shot', dmg: 12, n: 3, spread: 0.35, size: 0.9, speed: 14, homing: true },
+  ThunderStrike: { k: 'strike', n: 2, range: 25, dmg: 40 },
+  PortalTrap: { k: 'zone', at: 'ahead', ahead: 8, r: 4.5, dps: 18, dur: 3, color: 0xb400ff },
+  GravitySlam: { k: 'slam', range: 12, dmg: 36 },
+  BlinkStrike: { k: 'blinkhit', dist: 10, range: 5, dmg: 30 },
+  TitanFist: { k: 'shot', dmg: 55, size: 4, speed: 26 },
+  Supernova: { k: 'ring', range: 16, dmg: 65, flash: true },
+  SteamJet: { k: 'cone', range: 8, dmg: 24, ang: 0.5, color: 0xffffff },
+  FogCloak: { k: 'zone', at: 'self', r: 6, dps: 8, dur: 5, ghost: true, color: 0xdfe6ee },
+  Geyser: { k: 'erupt', ahead: 8, r: 3.5, dmg: 32 },
+  LavaBall: { k: 'shot', dmg: 28, size: 2.4, speed: 24 },
+  Eruption: { k: 'rain', count: 5, dist: 0, spread: 7, dmg: 22, color: 0xff3c00 },
+  MagmaArmor: { k: 'zone', at: 'self', r: 4.5, dps: 10, dur: 6, armor: true, color: 0xff3c00 },
+  PoisonSpit: { k: 'shot', dmg: 16, size: 1.3, speed: 30 },
+  ToxicCloud: { k: 'zone', at: 'ahead', ahead: 7, r: 5, dps: 12, dur: 5, color: 0x78ff3c },
+  VenomFangs: { k: 'dash', dist: 6, dmg: 28 },
+  HailStorm: { k: 'rain', count: 8, dist: 10, spread: 5, dmg: 14, color: 0xcfeeff },
+  Tornado: { k: 'zone', at: 'ahead', ahead: 3, r: 3.5, dps: 14, dur: 4, moving: 5, color: 0x9fb4d0 },
+  Thunderclap: { k: 'ring', range: 12, dmg: 30, bolt: true },
+  VoidOrb: { k: 'shot', dmg: 30, size: 3, speed: 16 },
+  ShadowStep: { k: 'step', range: 25, dmg: 28 },
+  EventHorizon: { k: 'zone', at: 'self', r: 9, dps: 10, dur: 5, pull: true, color: 0x46006e },
+  WarpBolt: { k: 'shot', dmg: 26, size: 1.4, speed: 55 },
+  PhaseDash: { k: 'dash', dist: 10, dmg: 22 },
+  PortalBarrage: { k: 'shot', dmg: 16, n: 5, spread: 0.12, size: 1.2, speed: 34 },
+  MountainCrush: { k: 'ring', range: 10, dmg: 42 },
+  ColossusCharge: { k: 'dash', dist: 10, dmg: 32 },
+  Earthshatter: { k: 'line', len: 16, dmg: 30 },
+};
+const powerName = (id) => id.replace(/([a-z])([A-Z])/g, '$1 $2');
+const arr3 = (v) => v.toArray().map((x) => +x.toFixed(2));
+me.cd.b = 0;
+me.history = [];
+
+// enemies close to a point (bosses count from the edge of their body)
+function enemiesNear(pos, r) {
+  const out = [];
+  for (const e of enemies.values()) {
+    if (!e.alive) continue;
+    const p = e.mesh.position;
+    let d = Math.hypot(p.x - pos.x, p.z - pos.z);
+    if (e.kind === 'boss') d -= BOSSES[e.type].h * 0.3;
+    if (d < r) out.push({ e, d });
+  }
+  return out.sort((a, b) => a.d - b.d);
+}
+function hitAll(list, dmg) { for (const { e } of list) hitEnemy(e.id, dmg); }
+
+// quick core shot: what a punch does while power 1 recharges
+function basicShot(origin, dir) {
+  if (!ready('b', 0.45)) return;
+  const dmg = Math.round(coreInfo().dmg * dmgMul());
+  fireShot(origin, dir, me.core, true, dmg);
+  net.send({ t: 'shot', o: arr3(origin), d: dir.toArray().map((v) => +v.toFixed(3)), c: me.core, s: me.scale });
+}
+function castPower(slot, origin, dir) {
+  const C = coreInfo();
+  const id = C.p[slot];
+  if (!ready('p' + (slot + 1), Math.max(0.45, C.cd[slot] * 0.6))) return false;
+  doPower(id, C, me.core, origin, dir, me.scale, true);
+  net.send({ t: 'pfx', id, c: me.core, o: arr3(origin), d: arr3(dir), s: +me.scale.toFixed(2), f: arr3(feetWorld()) });
+  if (slot === 2) quest('Power3');
+  return true;
+}
+function power1(origin, dir) {
+  if (!castPower(0, origin, dir)) basicShot(origin, dir);
+}
+function power2(origin, dir) {
+  if (!castPower(1, origin, dir)) toast(`${powerName(coreInfo().p[1])} is charging`);
+}
+function power3(origin, dir) {
+  const o = origin || headWorld();
+  const d = dir || camera.getWorldDirection(new V3());
+  if (!castPower(2, o, d)) toast(`${powerName(coreInfo().p[2])} is charging`);
+}
+function power1Free(origin, dir, coreName, dmg) {
+  fireShot(origin, dir, coreName, true, dmg);
+  net.send({ t: 'shot', o: arr3(origin), d: arr3(dir), c: coreName, s: me.scale });
+}
+// One power. mine = I cast it (moves me, deals damage); otherwise it's someone else's: just show it.
+function doPower(id, C, coreName, origin, dir, S, mine, feet) {
+  const P = POWERS[id];
+  if (!P) return;
+  const col = P.color !== undefined ? P.color : C.color;
+  const flat = new V3(dir.x, 0, dir.z);
+  if (flat.lengthSq() < 1e-4) flat.set(0, 0, -1);
+  flat.normalize();
+  const mul = mine ? dmgMul() : 0;
+  const dmg = Math.round((P.dmg || 0) * mul);
+  const base = mine ? feetWorld() : (feet || new V3(origin.x, 0, origin.z));
+  sfx(P.k === 'shot' ? 'shot' : 'power');
+  if (mine && P.k !== 'shot') toast(powerName(id).toUpperCase() + '!', 1.2);
+  switch (P.k) {
+    case 'shot': {
+      const n = P.n || 1;
+      for (let i = 0; i < n; i++) {
+        const a = (i - (n - 1) / 2) * (P.spread || 0);
+        const d = dir.clone().applyAxisAngle(new V3(0, 1, 0), a);
+        spawnShot(origin, d, { color: col, size: (P.size || 1) * (mine ? S : S), speed: P.speed || 30, dmg: mine ? dmg : 0, mine, homing: P.homing, slow: P.slow, core: coreName });
+      }
+      break;
+    }
+    case 'heal':
+      if (mine) { me.hp = Math.min(me.maxHp, me.hp + P.amt); toast(`Healed +${P.amt}`); }
+      burst(origin, 0x4cff7a, 18, 2);
+      break;
+    case 'wall':
+      makeWallAt(base, flat, S);
+      break;
+    case 'cone': {
+      const ang = P.ang || 0.6;
+      for (let i = 1; i <= 5; i++) burst(base.clone().addScaledVector(flat, (P.range * S * i) / 5).setY(base.y + 1.2 * S), col, 6, 3);
+      if (mine) {
+        const list = enemiesNear(base, P.range * S).filter(({ e }) => {
+          const v = new V3(e.mesh.position.x - base.x, 0, e.mesh.position.z - base.z);
+          return v.length() < 2 || v.normalize().dot(flat) > Math.cos(ang);
+        });
+        hitAll(list, dmg);
+      }
+      break;
+    }
+    case 'chain': {
+      const list = enemiesNear(base, P.range * S).slice(0, P.n);
+      for (const { e } of list) {
+        zap(origin, e.mesh.position.clone().setY(e.mesh.position.y + (e.kind === 'boss' ? BOSSES[e.type].h * 0.5 : 0)));
+        if (mine) hitEnemy(e.id, dmg);
+      }
+      if (!list.length) burst(origin, col, 10, 4);
+      break;
+    }
+    case 'strike': {
+      const list = enemiesNear(base, P.range * S).slice(0, P.n);
+      for (const { e } of list) {
+        skyBolt(e.mesh.position.x, e.mesh.position.z);
+        if (mine) hitEnemy(e.id, dmg);
+      }
+      if (!list.length) skyBolt(base.x + flat.x * 10, base.z + flat.z * 10);
+      break;
+    }
+    case 'blink':
+      burst(origin, col, 20, 3);
+      if (mine) {
+        moveRig(flat.clone().multiplyScalar(P.dist * S));
+        if (P.ghost) { me.ghostUntil = now() + P.ghost; toast('Vanished! Hard to hit for a few seconds'); }
+        burst(headWorld(), col, 20, 3);
+      }
+      break;
+    case 'blinkhit': {
+      burst(origin, col, 20, 3);
+      if (mine) moveRig(flat.clone().multiplyScalar(P.dist * S));
+      const at = mine ? feetWorld() : base.clone().addScaledVector(flat, P.dist * S);
+      ring(at, col, P.range * S);
+      if (mine) hitAll(enemiesNear(at, P.range * S), dmg);
+      break;
+    }
+    case 'jump':
+      burst(base, col, 20, 4);
+      if (mine) me.vy = P.vy * Math.sqrt(S);
+      break;
+    case 'ring':
+      ring(base, col, P.range * S);
+      burst(base.clone().setY(base.y + 0.5), col, 30, 6);
+      if (P.flash) skyFlash(base, col);
+      if (P.bolt) skyBolt(base.x, base.z);
+      if (mine) hitAll(enemiesNear(base, P.range * S), dmg);
+      sfx('boom');
+      break;
+    case 'dash': {
+      const from = base.clone();
+      const to = base.clone().addScaledVector(flat, P.dist * S);
+      for (let i = 0; i <= 6; i++) burst(from.clone().lerp(to, i / 6).setY(base.y + 0.8 * S), col, 5, 3);
+      if (mine) {
+        moveRig(flat.clone().multiplyScalar(P.dist * S));
+        const hit = [...enemies.values()].filter((e) => e.alive && segDist(e.mesh.position, from, to) < 3.5 * S + (e.kind === 'boss' ? BOSSES[e.type].h * 0.3 : 0));
+        for (const e of hit) hitEnemy(e.id, dmg);
+      }
+      break;
+    }
+    case 'recall':
+      burst(origin, col, 20, 3);
+      if (mine) {
+        const old = me.history.find((h) => now() - h.t >= 4) || me.history[me.history.length - 1];
+        if (old) {
+          const h = headWorld();
+          rig.position.x += old.x - h.x;
+          rig.position.z += old.z - h.z;
+          rig.position.y = old.y;
+          me.vy = 0;
+        }
+        me.hp = Math.min(me.maxHp, me.hp + P.heal);
+        toast('Recalled! +' + P.heal);
+      }
+      break;
+    case 'rain':
+      for (let i = 0; i < P.count; i++) {
+        const at = base.clone().addScaledVector(flat, P.dist * S).add(new V3(rand(-P.spread, P.spread), 0, rand(-P.spread, P.spread)));
+        setTimeout(() => skyDrop(at.x, at.z, col, mine ? dmg : 0, 4 * Math.min(S, 2)), 200 + i * 180);
+      }
+      break;
+    case 'zone': {
+      const center = P.at === 'ahead' ? base.clone().addScaledVector(flat, P.ahead * S) : base.clone();
+      powerZone(center, flat, P, S, col, mine ? Math.round(P.dps * mul) : 0, mine);
+      break;
+    }
+    case 'slam':
+      burst(base, col, 20, 4);
+      if (mine) me.vy = 10;
+      setTimeout(() => {
+        const at = mine ? feetWorld() : base;
+        ring(at, col, P.range * S);
+        burst(at.clone().setY(at.y + 0.5), col, 40, 7);
+        sfx('boom');
+        if (mine) { hitAll(enemiesNear(at, P.range * S), dmg); buzzBoth(0.8, 150); }
+      }, 650);
+      break;
+    case 'step': {
+      if (!mine) { burst(origin, col, 20, 3); break; }
+      const t = enemiesNear(base, P.range * S)[0];
+      if (!t) { toast('No enemy close enough'); me.cd.p2 = 0; break; }
+      const ep = t.e.mesh.position;
+      const away = new V3(ep.x - base.x, 0, ep.z - base.z).normalize();
+      const behind = (t.e.kind === 'boss' ? BOSSES[t.e.type].h * 0.35 : 0) + 2.5;
+      const h = headWorld();
+      burst(h, col, 20, 3);
+      rig.position.x += ep.x + away.x * behind - h.x;
+      rig.position.z += ep.z + away.z * behind - h.z;
+      hitEnemy(t.e.id, dmg);
+      burst(headWorld(), col, 20, 3);
+      break;
+    }
+    case 'erupt': {
+      const at = base.clone().addScaledVector(flat, P.ahead * S);
+      warnRing(at.x, at.z, P.r * S, 0xffffff, 0.5);
+      setTimeout(() => {
+        const col2 = new THREE.Mesh(new THREE.CylinderGeometry(1.2 * S, 1.6 * S, 9 * S, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0.8, depthWrite: false }));
+        col2.position.set(at.x, 4.5 * S, at.z);
+        scene.add(col2);
+        burst(at.clone().setY(1), 0xffffff, 40, 8);
+        sfx('wave');
+        if (mine) hitAll(enemiesNear(at, P.r * S), dmg);
+        const t0 = now();
+        addHazard({ update: () => { const k = (now() - t0) / 0.8; col2.material.opacity = 0.8 * (1 - k); col2.scale.y = 1 + k * 0.3; return k >= 1; }, cleanup: () => { scene.remove(col2); col2.geometry.dispose(); col2.material.dispose(); } });
+      }, 500);
+      break;
+    }
+    case 'line': {
+      const hitIds = new Set();
+      for (let i = 1; i <= Math.round(P.len / 2); i++) {
+        const at = base.clone().addScaledVector(flat, i * 2 * S);
+        setTimeout(() => {
+          const s = new THREE.Mesh(spikeGeo, spikeMat);
+          s.position.set(at.x, -1.7, at.z);
+          s.scale.setScalar(S);
+          s.rotation.set(rand(-0.2, 0.2), rand(0, 3), rand(-0.2, 0.2));
+          scene.add(s);
+          burst(at.clone().setY(0.3), 0x9a8a70, 6, 4);
+          if (mine) for (const { e } of enemiesNear(at, 2.2 * S)) if (!hitIds.has(e.id)) { hitIds.add(e.id); hitEnemy(e.id, dmg); }
+          const t0 = now();
+          addHazard({ update: () => { const k = now() - t0; s.position.y = k < 0.12 ? -1.7 + (k / 0.12) * 3.4 * S : k < 1.2 ? 1.7 * S : 1.7 * S - (k - 1.2) * 4 * S; return k > 2; }, cleanup: () => scene.remove(s) });
+        }, i * 70);
+      }
+      sfx('stomp');
+      break;
+    }
+  }
+}
+function segDist(p, a, b) {
+  const ab = new V3(b.x - a.x, 0, b.z - a.z);
+  const ap = new V3(p.x - a.x, 0, p.z - a.z);
+  const k = clamp(ap.dot(ab) / Math.max(ab.lengthSq(), 1e-6), 0, 1);
+  return ap.sub(ab.multiplyScalar(k)).length();
+}
+// shots with options (size, speed, homing, slowing webs)
+function spawnShot(origin, dir, o) {
+  const m = new THREE.Mesh(shotGeo, shotMat(o.color));
+  m.position.copy(origin);
+  m.scale.setScalar(o.size || 1);
+  scene.add(m);
+  shots.push({ m, v: dir.clone().normalize().multiplyScalar(o.speed || 30), life: 2.4, mine: o.mine, dmg: o.dmg, core: o.core, homing: o.homing, slow: o.slow, color: o.color });
+}
+function makeWallAt(feet, f, S) {
+  const p = feet.clone().addScaledVector(f, 3 * S);
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(5 * S, 3 * S, 0.8 * S), mat(0x8a6a44, { flatShading: true }));
+  wall.position.set(p.x, feet.y + 1.5 * S, p.z);
   wall.rotation.y = Math.atan2(f.x, f.z);
   scene.add(wall);
   walls.push(wall);
+  burst(wall.position, 0x9a8a70, 16, 3);
   setTimeout(() => { scene.remove(wall); walls.splice(walls.indexOf(wall), 1); }, 8000);
 }
+function makeWall() { makeWallAt(feetWorld(), forwardFlat(), me.scale); }
+// a lightning bolt from the sky that only hurts enemies (players' own powers)
+function skyBolt(x, z) {
+  const pts = [];
+  for (let y = 36; y >= 0; y -= 4) pts.push(new V3(x + rand(-1, 1), y, z + rand(-1, 1)));
+  pts.push(new V3(x, 0, z));
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), boltMat);
+  scene.add(line);
+  burst(new V3(x, 0.4, z), 0xfff27a, 16, 6);
+  sfx('zap');
+  setTimeout(() => { scene.remove(line); line.geometry.dispose(); }, 220);
+}
+function skyFlash(at, color) {
+  const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  f.position.copy(at).setY(at.y + 2);
+  f.scale.setScalar(30);
+  scene.add(f);
+  const t0 = now();
+  addHazard({ update: () => { const k = (now() - t0) / 0.6; f.material.opacity = 1 - k; return k >= 1; }, cleanup: () => { scene.remove(f); f.material.dispose(); } });
+}
+// something falling from the sky (Meteor Shower, Hail Storm, Eruption): hurts enemies only
+function skyDrop(x, z, color, dmg, r) {
+  const m = new THREE.Mesh(PROJ.meteor.geo, glowMatCached(color));
+  m.position.set(x + rand(-3, 3), 22, z + rand(-3, 3));
+  scene.add(m);
+  const from = m.position.clone();
+  const to = new V3(x, 0.3, z);
+  const t0 = now();
+  addHazard({
+    update: () => {
+      const k = (now() - t0) / 0.55;
+      m.position.lerpVectors(from, to, Math.min(1, k));
+      m.rotation.x += 0.3;
+      if (k >= 1) {
+        burst(to, color, 18, 5);
+        sfx('boom');
+        if (dmg) hitAll(enemiesNear(to, r), dmg);
+        return true;
+      }
+      return false;
+    },
+    cleanup: () => scene.remove(m),
+  });
+}
+const glowCache = {};
+function glowMatCached(c) { return glowCache[c] || (glowCache[c] = glowMat(c)); }
+// lingering power areas: Whirlpool, Black Hole, Toxic Cloud, Tornado, Magma Armor...
+function powerZone(center, flat, P, S, col, dmg, mine) {
+  const r = P.r * S;
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.3, 32, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }));
+  const swirl = new THREE.Mesh(new THREE.TorusGeometry(r * 0.7, 0.08 * S + 0.04, 6, 40), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8 }));
+  swirl.rotation.x = Math.PI / 2;
+  const tall = P.moving ? 6 * S : 2.2 * S;
+  const column = new THREE.Mesh(new THREE.CylinderGeometry(r * (P.moving ? 0.5 : 0.95), r, tall, 24, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.18, side: THREE.DoubleSide, depthWrite: false }));
+  const g = new THREE.Group();
+  disc.position.y = 0.15;
+  column.position.y = tall / 2;
+  g.add(disc, swirl, column);
+  g.position.copy(center);
+  scene.add(g);
+  if (mine && P.ghost) me.ghostUntil = now() + P.dur;
+  if (mine && P.armor) me.armorUntil = now() + P.dur;
+  const t0 = now();
+  let tick = 0;
+  addHazard({
+    update: (dt) => {
+      const el = now() - t0;
+      if (P.at === 'self' && mine) g.position.copy(feetWorld());
+      if (P.moving) g.position.addScaledVector(flat, P.moving * dt);
+      swirl.rotation.z += dt * (P.pull ? -6 : 4);
+      column.rotation.y += dt * 3;
+      swirl.position.y = 0.5 + Math.sin(el * 4) * 0.3;
+      if (Math.random() < 0.5) burst(g.position.clone().add(new V3(rand(-r, r), rand(0.3, tall), rand(-r, r))), col, 1, 1.5);
+      tick -= dt;
+      if (tick <= 0) {
+        tick = 0.5;
+        if (mine && dmg) hitAll(enemiesNear(g.position, r), Math.max(1, Math.round(dmg * 0.5)));
+      }
+      const fade = el > P.dur - 0.4 ? (P.dur - el) / 0.4 : 1;
+      disc.material.opacity = 0.35 * fade;
+      column.material.opacity = 0.18 * fade;
+      return el >= P.dur;
+    },
+    cleanup: () => { scene.remove(g); for (const m of [disc, swirl, column]) { m.geometry.dispose(); m.material.dispose(); } },
+  });
+}
+
+// ---------- Titan forms and creatures (each core has its own)
+function titanSize() { return coreInfo().titan.size || 3; }
 function startTitan() {
   if (now() < me.titanUntil) { me.titanUntil = 0; return; }
   if (!ready('titan', 30)) return toast('Titan is charging');
-  me.titanUntil = now() + (me.unlimited ? 99999 : 20);
-  toast('TITAN FORM!', 2);
+  const T = coreInfo().titan;
+  me.titanUntil = now() + (me.unlimited ? 99999 : T.size >= 5 ? 30 : T.size >= 4 ? 25 : 20);
+  banner(`${T.name.toUpperCase()}!`, '#' + new THREE.Color(coreInfo().color).getHexString(), 2.2);
+  toast(`${T.name}: ${PASSIVE_TEXT[T.passive] || ''}`, 3);
   sfx('boom');
-  burst(feetWorld(), coreInfo().color, 40, 8);
+  burst(feetWorld(), coreInfo().color, 50, 9);
+  quest('Titan');
+  badge('Titan');
 }
+const PASSIVE_TEXT = { Heal: 'heals you every second', Burn: 'burns enemies near you', Armor: 'half damage', Poison: 'poisons enemies near you', Shock: 'zaps the closest enemy', Ghost: 'hard to hit', Jump: 'super jumps and speed', Speed: 'super speed', Pull: 'storm hits enemies around you', Royal: 'heals, burns and armor' };
 function startCreature() {
   if (now() < me.creatureUntil) { me.creatureUntil = 0; return; }
   if (!ready('creature', 30)) return toast('Creature form is charging');
+  const C = coreInfo();
   me.creatureUntil = now() + (me.unlimited ? 99999 : 25);
-  toast(`You're the ${coreInfo().creature}! Flap your arms to fly`, 3);
-  sfx('power');
-  burst(headWorld(), coreInfo().color, 30, 5);
+  banner(`${C.creature.toUpperCase()}!`, '#' + new THREE.Color(C.color).getHexString(), 2);
+  toast(`You're the ${C.creature}! Flap your arms to fly`, 3);
+  sfx('roar');
+  burst(headWorld(), C.color, 40, 6);
+  // the roar when you change hits enemies close by
+  ring(feetWorld(), C.color, 6);
+  hitAll(enemiesNear(feetWorld(), 6), 12);
+  quest('Creature');
+  save.stats.creatures = [...new Set([...(save.stats.creatures || []), C.creature])];
+  if (save.stats.creatures.length >= 5) badge('CreatureMaster');
+  persist();
 }
 function endForms() {
   me.titanUntil = 0;
   me.creatureUntil = 0;
+}
+// passives tick once a second while you're a Titan
+function titanPassive() {
+  if (now() >= me.titanUntil) return;
+  const P = coreInfo().titan.passive;
+  const S = me.scale;
+  const near = enemiesNear(feetWorld(), 7 * S);
+  if (P === 'Heal' || P === 'Royal') me.hp = Math.min(me.maxHp, me.hp + 5);
+  if ((P === 'Burn' || P === 'Poison' || P === 'Royal' || P === 'Pull') && near.length) {
+    hitAll(near, P === 'Royal' ? 14 : 8);
+    for (const { e } of near.slice(0, 3)) burst(e.mesh.position.clone().setY(e.mesh.position.y + 1), P === 'Poison' ? 0x78ff3c : 0xff5a00, 4, 2);
+  }
+  if (P === 'Shock' && near.length) { zap(headWorld(), near[0].e.mesh.position); hitEnemy(near[0].e.id, 12); }
+}
+
+// ============================================================ Book: daily quests, badges, daily chest (saved on this device)
+const QUESTS = {
+  Boss: { t: 'Beat a boss', goal: 1, r: 100 },
+  Creature: { t: 'Turn into a creature 3 times', goal: 3, r: 60 },
+  Power3: { t: 'Use power 3 ten times', goal: 10, r: 50 },
+  Roll: { t: 'Roll at the Core Altar 3 times', goal: 3, r: 60 },
+  Teleport: { t: 'Travel 5 times', goal: 5, r: 40 },
+  Titan: { t: 'Become a Titan twice', goal: 2, r: 60 },
+  BossDamage: { t: 'Deal 500 damage to bosses', goal: 500, r: 80 },
+  Raid: { t: 'Help beat the Forgotten Titan', goal: 1, r: 200 },
+  Fuse: { t: 'Make a fusion core', goal: 1, r: 75 },
+};
+const BADGES = {
+  FirstCore: { n: 'First Core', t: 'Roll your first core' },
+  Titan: { n: 'Titan', t: 'Become a Titan' },
+  BossSlayer: { n: 'Boss Slayer', t: 'Help beat any boss' },
+  FirstFusion: { n: 'Fusion Master', t: 'Make your first fusion core' },
+  CreatureMaster: { n: 'Creature Master', t: 'Be 5 different creatures' },
+  Explorer: { n: 'Explorer', t: 'Travel to every place' },
+  RaidChampion: { n: 'Raid Champion', t: 'Help beat the Forgotten Titan' },
+  Collector: { n: 'Collector', t: 'Own all 9 main cores' },
+  WeekStreak: { n: '7 Day Streak', t: 'Daily chest 7 days in a row' },
+  QuestHero: { n: 'Quest Hero', t: 'Finish 10 quests' },
+  MasterCollector: { n: 'Master Collector', t: 'Own every core, fusions too' },
+};
+save.badges = save.badges || [];
+save.stats = save.stats || {};
+save.daily = save.daily || { last: '', streak: 0 };
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+function todaysQuests() {
+  const today = dayKey();
+  if (!save.quests || save.quests.day !== today) {
+    const ids = Object.keys(QUESTS).sort(() => Math.random() - 0.5).slice(0, 3);
+    save.quests = { day: today, list: ids.map((id) => ({ id, prog: 0, done: false })) };
+    persist();
+  }
+  return save.quests.list;
+}
+function quest(id, amount = 1) {
+  const q = todaysQuests().find((x) => x.id === id && !x.done);
+  if (!q) return;
+  const Q = QUESTS[id];
+  q.prog = Math.min(Q.goal, q.prog + amount);
+  if (q.prog >= Q.goal) {
+    q.done = true;
+    me.coins += Q.r;
+    save.stats.questsDone = (save.stats.questsDone || 0) + 1;
+    banner(`QUEST DONE! +${Q.r} coins`, '#4cff7a', 2.5);
+    sfx('coin');
+    if (save.stats.questsDone >= 10) badge('QuestHero');
+  }
+  persist();
+}
+function badge(id) {
+  if (save.badges.includes(id)) return;
+  save.badges.push(id);
+  persist();
+  setTimeout(() => { banner(`🏅 BADGE: ${BADGES[id].n.toUpperCase()}`, '#ffcd3c', 3); sfx('coin'); }, 600);
+}
+function checkCollector() {
+  if (MAIN_CORES.filter((n) => !CORES[n].admin).every((n) => me.owned.has(n))) badge('Collector');
+  if (GIVEABLE.every((n) => me.owned.has(n))) badge('MasterCollector');
+}
+function chestReady() { return save.daily.last !== dayKey(); }
+function openChest() {
+  if (!chestReady()) return toast('Come back tomorrow for the next chest');
+  const y = new Date();
+  y.setDate(y.getDate() - 1);
+  save.daily.streak = save.daily.last === dayKey(y) ? save.daily.streak + 1 : 1;
+  save.daily.last = dayKey();
+  const amt = (50 + 25 * (Math.min(save.daily.streak, 7) - 1)) * coinMul();
+  me.coins += amt;
+  persist();
+  banner(`🎁 DAILY CHEST +${amt} coins (day ${save.daily.streak})`, '#ffcd3c', 3);
+  sfx('coin');
+  burst(headWorld(), 0xffcd3c, 40, 4);
+  if (save.daily.streak >= 7) badge('WeekStreak');
+  menu('book');
+}
+
+// ============================================================ Fusion Altar: two cores you own + 75 coins = a fusion core
+const FUSE_COST = 75;
+function fuse(name) {
+  const C = CORES[name];
+  if (me.owned.has(name)) return toast(`You already have ${short(name)}`);
+  const missing = C.fusion.filter((n) => !me.owned.has(n));
+  if (missing.length) return toast(`Need ${missing.map(short).join(' + ')} first`);
+  if (me.coins < FUSE_COST) return toast(`Need ${FUSE_COST} coins to fuse`);
+  me.coins -= FUSE_COST;
+  me.owned.add(name);
+  persist();
+  banner(`⚗ ${name.toUpperCase()} FUSED!`, '#' + new THREE.Color(C.color).getHexString(), 3);
+  sfx('rise');
+  burst(fusionOrb.position.clone(), C.color, 60, 6);
+  badge('FirstFusion');
+  quest('Fuse');
+  checkCollector();
+  menu('fusion');
+}
+const fusionOrb = new THREE.Group();
+{
+  const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 1.0, 10), mat(0x9a8fb8));
+  ped.position.y = 0.5;
+  const orbA = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 2), glowMat(0xff5a00));
+  const orbB = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 2), glowMat(0x0096ff));
+  fusionOrb.userData.a = orbA;
+  fusionOrb.userData.b = orbB;
+  fusionOrb.add(ped, orbA, orbB);
+  fusionOrb.position.set(-3.2, 0, 2.2);
+  scene.add(fusionOrb);
+  const tag = makeTextSprite(1.6, 0.26);
+  drawTextSprite(tag, '⚗ FUSION ALTAR', '#ffcd3c', 'rgba(20,10,50,0.75)');
+  tag.sprite.visible = true;
+  tag.sprite.position.set(0, 2.3, 0);
+  fusionOrb.add(tag.sprite);
+}
+function updateFusionOrb(t) {
+  const a = fusionOrb.userData.a;
+  const b = fusionOrb.userData.b;
+  a.position.set(Math.cos(t * 2) * 0.35, 1.5 + Math.sin(t * 3) * 0.08, Math.sin(t * 2) * 0.35);
+  b.position.set(-Math.cos(t * 2) * 0.35, 1.5 - Math.sin(t * 3) * 0.08, -Math.sin(t * 2) * 0.35);
+}
+
+// ============================================================ Travel (Roblox's B menu)
+const PLACES = [
+  { n: 'Shrine', x: 0, z: 4 },
+  { n: 'Fire Island', x: 0, z: -46 },
+  { n: 'Water Island', x: 46, z: 0 },
+  { n: 'Earth Island', x: 0, z: 46 },
+  { n: 'Storm Island', x: -46, z: 0 },
+  { n: 'Void Isle', x: 35, z: -35 },
+  { n: 'Titan Arena', x: -33, z: 33 },
+];
+function travelTo(place) {
+  if (!me.unlimited && now() < (me.cd.travel || 0)) return toast(`Travel recharging (${Math.ceil(me.cd.travel - now())}s)`);
+  if (!me.unlimited && now() < (me.lastHurt || 0) + 5) return toast("Can't travel right after getting hit");
+  me.cd.travel = now() + 8;
+  const h = headWorld();
+  burst(h, coreInfo().color, 24, 4);
+  rig.position.x += place.x - h.x;
+  rig.position.z += place.z - h.z;
+  rig.position.y = 0;
+  me.vy = 0;
+  sfx('rise');
+  burst(headWorld(), coreInfo().color, 24, 4);
+  toast(`Traveled to ${place.n}`);
+  quest('Teleport');
+  if (PLACES.some((p) => p.n === place.n)) {
+    save.stats.places = [...new Set([...(save.stats.places || []), place.n])];
+    if (save.stats.places.length >= PLACES.length) badge('Explorer');
+    persist();
+  }
+}
+
+// ============================================================ world events (host runs them, like Roblox)
+const EVENTS = {
+  double: { n: 'DOUBLE COINS', secs: 60, color: '#ffcd3c', text: 'Every coin counts twice!' },
+  rain: { n: 'COIN RAIN', secs: 30, color: '#ffe27a', text: 'Grab the falling coins!' },
+  meteor: { n: 'METEOR STORM', secs: 30, color: '#ff6a3a', text: 'Watch the sky!' },
+  night: { n: 'NIGHT OF POWER', secs: 60, color: '#c9a0ff', text: 'Your powers hit 1.5x harder!' },
+};
+const ev = { k: null, until: 0, nextAt: 0, prevTime: null, meteorAt: 0 };
+const coinMul = () => (ev.k === 'double' && now() < ev.until ? 2 : 1);
+function startEvent(k, secs) {
+  const E = EVENTS[k];
+  if (!E) return;
+  if (ev.k === 'night' && ev.prevTime) setTime(ev.prevTime);
+  ev.k = k;
+  ev.until = now() + (secs || E.secs);
+  banner(`🌟 ${E.n}!`, E.color, 3);
+  toast(E.text, 4);
+  sfx('rise');
+  if (k === 'night') { ev.prevTime = timeName; setTime('night'); }
+}
+function hostEvents(t) {
+  if (!ev.nextAt) ev.nextAt = t + 330; // first event a little after the first raid
+  if (t > ev.nextAt) {
+    ev.nextAt = t + 480;
+    const keys = Object.keys(EVENTS);
+    const k = keys[(Math.random() * keys.length) | 0];
+    startEvent(k);
+    net.send({ t: 'event', k, secs: EVENTS[k].secs });
+  }
+  // Meteor Storm: meteors drop near everyone
+  if (ev.k === 'meteor' && t < ev.until && t > ev.meteorAt) {
+    ev.meteorAt = t + 1.6;
+    for (const p of targets()) {
+      const m = { t: 'meteor', k: 'meteor', from: [r1(p.x + rand(-8, 8)), 30, r1(p.z + rand(-8, 8))], to: [r1(p.x + rand(-6, 6)), 0, r1(p.z + rand(-6, 6))], dur: 1.6, r: 3, dmg: 12 };
+      startMeteor(m);
+      net.send(m);
+    }
+  }
+}
+function adminEvent() {
+  const keys = Object.keys(EVENTS);
+  const k = keys[(Math.random() * keys.length) | 0];
+  if (net.isHost) { startEvent(k); net.send({ t: 'event', k, secs: EVENTS[k].secs }); ev.nextAt = now() + 480; }
+  else net.send({ t: 'adminEvent' });
+}
+// falling coins during Coin Rain (each player catches their own)
+const pickups = [];
+const coinGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.08, 16);
+const coinMat = new THREE.MeshStandardMaterial({ color: 0xffcd3c, emissive: 0x8a5a00, emissiveIntensity: 0.8, metalness: 0.8, roughness: 0.3 });
+let coinSpawn = 0;
+function updateEvents(dt, t) {
+  if (ev.k && t > ev.until) {
+    if (ev.k === 'night' && ev.prevTime) { setTime(ev.prevTime); ev.prevTime = null; }
+    toast(`${EVENTS[ev.k].n} is over`);
+    ev.k = null;
+  }
+  if (ev.k === 'rain') {
+    coinSpawn -= dt;
+    if (coinSpawn <= 0 && pickups.length < 30) {
+      coinSpawn = 0.5;
+      const h = headWorld();
+      const x = h.x + rand(-12, 12);
+      const z = h.z + rand(-12, 12);
+      const g = groundAt(x, z);
+      if (g !== null) {
+        const c = new THREE.Mesh(coinGeo, coinMat);
+        c.rotation.x = Math.PI / 2;
+        c.position.set(x, 14, z);
+        scene.add(c);
+        pickups.push({ m: c, ground: g + 0.6, t0: t });
+      }
+    }
+  }
+  const body = feetWorld().add(new V3(0, 0.8, 0));
+  for (let i = pickups.length - 1; i >= 0; i--) {
+    const p = pickups[i];
+    if (p.m.position.y > p.ground) p.m.position.y = Math.max(p.ground, p.m.position.y - dt * 9);
+    p.m.rotation.z += dt * 4;
+    let got = Math.hypot(p.m.position.x - body.x, p.m.position.z - body.z) < 1.6 * me.scale && Math.abs(p.m.position.y - body.y) < 2.5 * me.scale;
+    for (const side of ['left', 'right']) if (hands[side] && hands[side].grip.getWorldPosition(new V3()).distanceTo(p.m.position) < 0.5) got = true;
+    if (got || t - p.t0 > 25) {
+      scene.remove(p.m);
+      pickups.splice(i, 1);
+      if (got) { me.coins += 5 * coinMul(); sfx('coin'); burst(p.m.position, 0xffcd3c, 8, 2); persist(); }
+    }
+  }
+}
+
+// ============================================================ pets: a mini creature that follows you (and your friends)
+function makePet(color) {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 1), glowMat(color));
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
+  const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), eyeMat);
+  const e2 = e1.clone();
+  e1.position.set(-0.06, 0.04, 0.13);
+  e2.position.set(0.06, 0.04, 0.13);
+  const wingMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6, side: THREE.DoubleSide });
+  const w1 = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.1), wingMat);
+  const w2 = w1.clone();
+  w1.position.set(-0.16, 0.06, 0);
+  w2.position.set(0.16, 0.06, 0);
+  g.add(body, e1, e2, w1, w2);
+  g.userData = { body, w1, w2, color };
+  scene.add(g);
+  return g;
+}
+let myPet = null;
+function petFollow(pet, head, yaw, scale, t, hidden) {
+  pet.visible = !hidden;
+  if (hidden) return;
+  const off = new V3(0.55, -0.15 + Math.sin(t * 2.4) * 0.08, 0.35).applyAxisAngle(new V3(0, 1, 0), yaw).multiplyScalar(scale);
+  pet.position.lerp(head.clone().add(off), 0.08);
+  pet.rotation.y = yaw + Math.PI;
+  pet.userData.w1.rotation.y = Math.sin(t * 18) * 0.7;
+  pet.userData.w2.rotation.y = -Math.sin(t * 18) * 0.7;
+  pet.scale.setScalar(scale);
+}
+function updateMyPet(t) {
+  const col = coreInfo().color;
+  if (!myPet || myPet.userData.color !== col) {
+    if (myPet) scene.remove(myPet);
+    myPet = makePet(col);
+  }
+  const yaw = Math.atan2(-forwardFlat().x, -forwardFlat().z);
+  petFollow(myPet, headWorld(), yaw, 1, t, now() < me.titanUntil || now() < me.creatureUntil);
+}
+
+// ============================================================ Greyson's look: crown, golden wings, rainbow trail, THE BOSS title
+const crownMat = new THREE.MeshStandardMaterial({ color: 0xffcd3c, emissive: 0x7a5200, emissiveIntensity: 0.6, metalness: 0.9, roughness: 0.25 });
+function makeCrown() {
+  const g = new THREE.Group();
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.07, 16, 1, true), crownMat);
+  g.add(band);
+  const gems = [0xff5a00, 0x0096ff, 0x7bd34a, 0xffe600, 0xb400ff];
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2;
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.09, 6), crownMat);
+    spike.position.set(Math.cos(a) * 0.13, 0.075, Math.sin(a) * 0.13);
+    const gem = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), glowMat(gems[i]));
+    gem.position.set(Math.cos(a) * 0.135, 0.0, Math.sin(a) * 0.135);
+    g.add(spike, gem);
+  }
+  return g;
+}
+function makeWings() {
+  const g = new THREE.Group();
+  const wingMat = new THREE.MeshStandardMaterial({ color: 0xffd76a, emissive: 0xffa000, emissiveIntensity: 0.5, metalness: 0.6, roughness: 0.35, side: THREE.DoubleSide });
+  for (const s of [-1, 1]) {
+    const w = new THREE.Group();
+    for (let i = 0; i < 4; i++) {
+      const f = new THREE.Mesh(new THREE.BoxGeometry(0.5 - i * 0.07, 0.07, 0.02), wingMat);
+      f.position.set(s * (0.28 - i * 0.02), 0.12 - i * 0.09, 0);
+      f.rotation.z = s * (0.35 - i * 0.2);
+      w.add(f);
+    }
+    w.userData.side = s;
+    g.add(w);
+  }
+  return g;
+}
+const rainbow = (t) => new THREE.Color().setHSL((t * 0.25) % 1, 1, 0.6);
+function addKingLook(p) {
+  if (p.av.king) return;
+  const crown = makeCrown();
+  const wings = makeWings();
+  p.av.g.add(crown, wings);
+  p.av.king = { crown, wings, trail: 0 };
+  drawTextSprite(p.av.tag, '👑 THE BOSS 👑  ' + p.name, '#ffcd3c', 'rgba(60,20,0,0.75)');
+}
+function updateKingLook(p, t, dt) {
+  const k = p.av.king;
+  if (!k) return;
+  const h = p.av.head.position;
+  const s = p.scale || 1;
+  k.crown.position.set(h.x, h.y + 0.17 * s, h.z);
+  k.crown.scale.setScalar(s);
+  k.crown.rotation.y = t * 0.8;
+  k.wings.position.set(p.av.body.position.x, p.av.body.position.y + 0.15 * s, p.av.body.position.z);
+  k.wings.scale.setScalar(s * 1.3);
+  const yaw = p.headQ ? new THREE.Euler().setFromQuaternion(p.headQ, 'YXZ').y : 0;
+  k.wings.rotation.y = yaw;
+  for (const w of k.wings.children) { w.position.z = 0.16; w.rotation.y = w.userData.side * (0.4 + Math.sin(t * 3) * 0.25); }
+  k.trail -= dt;
+  if (k.trail <= 0) { k.trail = 0.05; burst(p.av.body.position.clone().setY(p.av.body.position.y - 0.3 * s), rainbow(t).getHex(), 2, 1); }
+}
+// my own crown orbs (Greyson sees core orbs circling him) and rainbow sparkles
+const kingOrbs = new THREE.Group();
+{
+  const cols = [0xff5a00, 0x0096ff, 0x7bd34a, 0xffe600, 0xb400ff, 0xffffff];
+  cols.forEach((c) => kingOrbs.add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), glowMat(c))));
+  kingOrbs.visible = false;
+  scene.add(kingOrbs);
+}
+let mySparkle = 0;
+function updateMyKing(t, dt) {
+  kingOrbs.visible = me.admin;
+  if (!me.admin) return;
+  const f = feetWorld();
+  const S = me.scale;
+  kingOrbs.children.forEach((o, i) => {
+    const a = t * 1.4 + (i / 6) * Math.PI * 2;
+    o.position.set(f.x + Math.cos(a) * 0.9 * S, f.y + 0.9 * S + Math.sin(t * 2 + i) * 0.1 * S, f.z + Math.sin(a) * 0.9 * S);
+  });
+  mySparkle -= dt;
+  if (mySparkle <= 0) { mySparkle = 0.12; burst(f.clone().setY(f.y + 0.1), rainbow(t).getHex(), 2, 1.2); }
+}
+function kingEntrance(name) {
+  banner(`👑 THE BOSS ${name ? name.toUpperCase() + ' ' : ''}HAS ARRIVED 👑`, '#ffcd3c', 4);
+  skyBolt(0, 0);
+  setTimeout(() => skyBolt(rand(-3, 3), rand(-3, 3)), 250);
+  sfx('roar');
+}
+
+// ============================================================ free coins for playing (+5 a minute, like Roblox)
+let playCoinsAt = 0;
+function playCoins(t) {
+  if (!playCoinsAt) playCoinsAt = t + 60;
+  if (t > playCoinsAt) {
+    playCoinsAt = t + 60;
+    me.coins += 5 * coinMul();
+    persist();
+    toast(`+${5 * coinMul()} coins for playing`);
+  }
 }
 
 // ============================================================ movement helpers
@@ -2251,10 +3112,16 @@ function updateAvatars(dt) {
     if (p.l) p.av.hl.position.lerp(p.l, k);
     if (p.r) p.av.hr.position.lerp(p.r, k);
     p.av.tag.sprite.position.set(p.av.head.position.x, p.av.head.position.y + 0.35 * (p.scale || 1), p.av.head.position.z);
+    const t = now();
+    const col = (CORES[p.core] || CORES['Water Core']).color;
+    if (!p.av.pet || p.av.pet.userData.color !== col) { if (p.av.pet) scene.remove(p.av.pet); p.av.pet = makePet(col); }
+    const yaw = p.headQ ? new THREE.Euler().setFromQuaternion(p.headQ, 'YXZ').y : 0;
+    petFollow(p.av.pet, p.av.head.position, yaw, 1, t, (p.scale || 1) > 1.2 || !!p.form);
+    updateKingLook(p, t, dt);
   }
 }
 function removeAvatar(p) {
-  if (p.av) scene.remove(p.av.g);
+  if (p.av) { scene.remove(p.av.g); if (p.av.pet) scene.remove(p.av.pet); }
   if (p.audio) { p.audio.disconnect?.(); p.audioEl?.remove(); }
 }
 function toggleMutePlayer(p) {
@@ -2291,7 +3158,7 @@ function onMessage(msg, conn) {
       if (c && c.open) c.send(msg);
       return;
     }
-    if (!msg.to && ['state', 'shot', 'fx'].includes(msg.t)) {
+    if (!msg.to && ['state', 'shot', 'fx', 'pfx', 'king'].includes(msg.t)) {
       for (const c of net.conns.values()) if (c !== conn && c.open) c.send(msg);
     }
   }
@@ -2300,7 +3167,7 @@ function onMessage(msg, conn) {
       if (!net.isHost) return;
       if (net.conns.size > MAX_PLAYERS - 1) { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 300); return; }
       const roster = [{ id: net.myId, name: me.name }, ...[...net.players.values()].map((p) => ({ id: p.id, name: p.name }))];
-      conn.send({ t: 'welcome', roster, voice: net.voice, time: timeName, enemies: [...enemies.values()].map(packEnemyFull) });
+      conn.send({ t: 'welcome', roster, voice: net.voice, time: ev.k === 'night' && ev.prevTime ? ev.prevTime : timeName, enemies: [...enemies.values()].map(packEnemyFull), ev: ev.k && now() < ev.until ? { k: ev.k, left: Math.round(ev.until - now()) } : null });
       addPlayer(conn.peer, msg.name);
       for (const c of net.conns.values()) if (c !== conn && c.open) c.send({ t: 'joined', id: conn.peer, name: msg.name });
       toast(`${msg.name} joined`);
@@ -2310,6 +3177,7 @@ function onMessage(msg, conn) {
       for (const r of msg.roster) addPlayer(r.id, r.name);
       for (const e of msg.enemies) addEnemy({ ...e, hx: e.x, hz: e.z, nextThrow: 0, nextSlam: 0 });
       setTime(msg.time || 'day');
+      if (msg.ev) startEvent(msg.ev.k, msg.ev.left);
       net.voice = !!msg.voice;
       joinedOk();
       break;
@@ -2328,6 +3196,11 @@ function onMessage(msg, conn) {
       p.scale = msg.s;
       p.owned = msg.o || [];
       p.admin = !!msg.a;
+      if (p.admin && p.av) addKingLook(p);
+      if ((msg.f || '') !== (p.form || '')) {
+        p.form = msg.f || '';
+        if (p.av && !p.admin) drawTextSprite(p.av.tag, p.form ? `${p.name} · ${p.form}` : p.name, '#ffffff', 'rgba(20,10,50,0.7)');
+      }
       if (p.core !== msg.c) {
         p.core = msg.c;
         const col = (CORES[p.core] || CORES['Water Core']).color;
@@ -2339,6 +3212,10 @@ function onMessage(msg, conn) {
       break;
     }
     case 'shot': fireShot(new V3(...msg.o), new V3(...msg.d), msg.c, false, 0); break;
+    case 'pfx': if (CORES[msg.c]) doPower(msg.id, CORES[msg.c], msg.c, new V3(...msg.o), new V3(...msg.d), msg.s || 1, false, msg.f ? new V3(...msg.f) : null); break;
+    case 'event': startEvent(msg.k, msg.secs); break;
+    case 'adminEvent': if (net.isHost && senderIsAdmin(msg.from)) adminEvent(); break;
+    case 'king': kingEntrance(msg.name); break;
     case 'fx':
       if (msg.k === 'ring') ring(new V3(...msg.at), (CORES[msg.c] || CORES['Water Core']).color, msg.r);
       else burst(new V3(...msg.at), (CORES[msg.c] || CORES['Water Core']).color, 14, 3);
@@ -2578,7 +3455,8 @@ function sendState() {
   const l = hand('left', h.clone().add(new V3(-0.25, -0.45, 0)));
   const r = hand('right', h.clone().add(new V3(0.25, -0.45, 0)));
   const f = (v) => +v.toFixed(3);
-  net.send({ t: 'state', n: me.name, c: me.core, s: me.scale, a: me.admin, o: [...me.owned], h: [f(h.x), f(h.y), f(h.z), f(q.x), f(q.y), f(q.z), f(q.w)], l: [f(l.x), f(l.y), f(l.z)], r: [f(r.x), f(r.y), f(r.z)] });
+  const form = now() < me.titanUntil ? coreInfo().titan.name : now() < me.creatureUntil ? coreInfo().creature : '';
+  net.send({ t: 'state', n: me.name, c: me.core, s: me.scale, a: me.admin, f: form, o: [...me.owned], h: [f(h.x), f(h.y), f(h.z), f(q.x), f(q.y), f(q.z), f(q.w)], l: [f(l.x), f(l.y), f(l.z)], r: [f(r.x), f(r.y), f(r.z)] });
 }
 
 // ============================================================ VR body controls: gestures, arm run, flapping, buttons
@@ -2682,7 +3560,7 @@ function updateVR(dt) {
   G.swing += (swingTarget - G.swing) * clamp(dt * 8, 0, 1);
   const f = forwardFlat();
   const right = new V3(-f.z, 0, f.x);
-  const speed = TUNE.walkSpeed * (me.speedy ? 3 : 1) * me.scale;
+  const speed = TUNE.walkSpeed * speedMul() * me.scale;
   const stick = new V3().addScaledVector(right, moveX).addScaledVector(f, -moveZ);
   if (stick.length() > 0.15) moveRig(stick.multiplyScalar(speed * dt));
   else if (G.swing > 0.05) moveRig(f.multiplyScalar(G.swing * speed * 1.3 * dt));
@@ -2777,7 +3655,7 @@ function updateDesktop(dt) {
   if (keys.KeyS) move.sub(f);
   if (keys.KeyD) move.add(right);
   if (keys.KeyA) move.sub(right);
-  const speed = TUNE.walkSpeed * (me.speedy ? 3 : 1) * me.scale * (keys.ShiftLeft ? 1.6 : 1);
+  const speed = TUNE.walkSpeed * speedMul() * me.scale * (keys.ShiftLeft ? 1.6 : 1);
   if (move.lengthSq()) moveRig(move.normalize().multiplyScalar(speed * dt));
   if (me.creatureUntil > now()) {
     if (keys.Space) me.vy = 6;
@@ -2791,7 +3669,7 @@ let started = false;
 function physics(dt) {
   const t = now();
   // forms
-  const wantScale = t < me.titanUntil ? 3 : 1;
+  const wantScale = t < me.titanUntil ? titanSize() : 1;
   me.scale += (wantScale - me.scale) * clamp(dt * 3, 0, 1);
   if (Math.abs(me.scale - wantScale) < 0.01) me.scale = wantScale;
   rig.scale.setScalar(me.scale);
@@ -2802,7 +3680,7 @@ function physics(dt) {
   if (me.flying) {
     me.vy *= 0.92;
     rig.position.y = Math.max(g === null ? -30 : g, rig.position.y + me.vy * dt);
-  } else if (g !== null && rig.position.y <= g + 0.05 && rig.position.y > g - 1.5) {
+  } else if (g !== null && me.vy <= 0 && rig.position.y <= g + 0.05 && rig.position.y > g - 1.5) {
     rig.position.y = g;
     me.vy = 0;
   } else {
@@ -2830,6 +3708,24 @@ function physics(dt) {
   if (t > (me.regenAt || 0)) {
     me.regenAt = t + 1;
     if (me.hp < me.maxHp) me.hp = Math.min(me.maxHp, me.hp + 2);
+    titanPassive();
+  }
+  // where I was (for Recall)
+  if (!me.histAt || t > me.histAt) {
+    me.histAt = t + 0.25;
+    const f = feetWorld();
+    me.history.unshift({ t, x: f.x, y: f.y, z: f.z });
+    if (me.history.length > 40) me.history.pop();
+  }
+  // Fusion Altar: touch it (or walk into it) to open the fusion menu
+  const fo = fusionOrb.position.clone().setY(1.5);
+  if (fo.distanceTo(body) < 1.4 || (hands.right && hands.right.grip.getWorldPosition(new V3()).distanceTo(fo) < 0.6)) {
+    if (!me.fuseCool || t > me.fuseCool) {
+      me.fuseCool = t + 3;
+      menu('fusion');
+      if (desktopMode) toggleDesktopMenu(true);
+      toast('Fusion Altar: pick a fusion on your wrist menu', 3);
+    }
   }
 }
 let hudTimer = 0;
@@ -2856,11 +3752,16 @@ function loop() {
     if (renderer.xr.isPresenting) updateVR(dt);
     else if (desktopMode) updateDesktop(dt);
     physics(dt);
-    if (net.isHost) { hostUpdateEnemies(dt); hostSendEnemies(); }
+    if (net.isHost) { hostUpdateEnemies(dt); hostSendEnemies(); hostEvents(now()); }
     updateEnemyVisuals(dt);
     updateShots(dt);
     updateMeteors();
     updateHazards(dt);
+    updateEvents(dt, now());
+    updateMyPet(now());
+    updateMyKing(now(), dt);
+    updateFusionOrb(now());
+    playCoins(now());
     updateDamageNumbers();
     updateBanner();
     updateMusic(dt);
@@ -2943,6 +3844,7 @@ $('btnVR').onclick = async () => {
   session.addEventListener('end', () => { $('menu').style.display = 'flex'; });
   camera.rotation.set(0, 0, 0);
   toast('Look at your left wrist for the menu', 4);
+  arrive();
 };
 $('btnScreen').onclick = () => {
   ac();
@@ -2952,6 +3854,14 @@ $('btnScreen').onclick = () => {
   $('cross').style.display = 'block';
   try { renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); } catch (e) {}
   toast('Click to look around. Tab = menu', 3);
+  arrive();
 };
+function arrive() {
+  if (me.arrived) return;
+  me.arrived = true;
+  if (me.admin) { kingEntrance(me.name); net.send({ t: 'king', name: me.name }); }
+  checkCollector();
+  if (chestReady()) setTimeout(() => toast('🎁 Your daily chest is ready (wrist > Book)', 4), 4000);
+}
 // for automated tests
-window.__eotf = { aim: (x, y, z) => { const h = headWorld(); const dx = x - h.x; const dz = z - h.z; yaw = Math.atan2(-dx, -dz); pitch = Math.atan2(y - h.y, Math.hypot(dx, dz)); }, BOSSES, spawnBoss, raid, music, onBossFx, hitEnemy, damageEnemy, scene, banner, hazards, adminSpawnBoss, adminStartRaid, renderer, me, net, enemies, hands, TUNE, power1, power3, startTitan, startCreature, roll, menu, wrist, pressAt, groundAt, rig, camera, setTime };
+window.__eotf = { CORES, POWERS, castPower, doPower, quest, save, ev, startEvent, adminEvent, travelTo, PLACES, fuse, openChest, kingEntrance, aim: (x, y, z) => { const h = headWorld(); const dx = x - h.x; const dz = z - h.z; yaw = Math.atan2(-dx, -dz); pitch = Math.atan2(y - h.y, Math.hypot(dx, dz)); }, BOSSES, spawnBoss, raid, music, onBossFx, hitEnemy, damageEnemy, scene, banner, hazards, adminSpawnBoss, adminStartRaid, renderer, me, net, enemies, hands, TUNE, power1, power3, startTitan, startCreature, roll, menu, wrist, pressAt, groundAt, rig, camera, setTime };
