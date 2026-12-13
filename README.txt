@@ -26,3 +26,14 @@ Settings (hand powers, arm run, mic, music). World events: Double Coins, Coin Ra
 (first about 5 min in, then every 8 min; admin can start one). Pets follow everyone. Greyson (admin) gets the crown,
 golden wings, rainbow trail and THE BOSS title, core orbs circling him, and a grand entrance. +5 coins a minute for playing.
 Core list and powers: CORES and POWERS in js/game.js.
+
+v4 (12/12/26 night): Greyson's handwritten notes + a realism pass.
+Arm-running never fires powers now (both arms swinging opposite ways = running), and it's a lot faster (2.4x walk, 3.4x for Greyson).
+Every creature form has its own 3 abilities (Dragon Breath, Shark Bite, Golem Smash, Web Net, Pounce, Feather Storm, Trample...).
+5 new cores: Nature, Ice, Shadow, Light, Rhythm (22 cores total). 3 new bundles: Elements, Night, Titan (7 bundles).
+New monsters on each island: Magma Imps (throw fireballs), Reef Crabs, Rock Brutes, Storm Hawks (dive), Void Shades (teleport).
+Trading Table with a sign at the Shrine: walk up to it to trade cores with a friend.
+Realism: real sky with sun, drifting clouds and stars at night; ocean with rolling waves, sun glint, sky reflection and foam;
+rugged layered cliffs; patchy ground; 2,700 clumps of grass swaying in the wind; layered pines and leafy trees;
+clouds drifting below the islands; a waterfall off Water Island and a lava fall off Fire Island; bird flocks by day;
+pollen by day and fireflies at night; film-style lighting; nature sounds (wind, waves, birds, crickets; on/off in Settings).
