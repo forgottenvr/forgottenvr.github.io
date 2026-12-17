@@ -1,10 +1,10 @@
-Elements of the Forgotten VR (web game) - v5, 12/12/26 (v1 12/11/26, v2-v4 12/12/26)
+Elements of the Forgotten VR (web game) - v6, 12/16/26 (v1 12/11/26, v2-v5 12/12/26)
 Game idea and design by Greyson.
 
 Files: index.html (start screen), js/game.js (the whole game), vendor/ (three.js 0.187, PeerJS), manifest + icons (for the Meta store later).
 Runs in the Meta Quest browser (Enter VR) or any computer browser (Play on screen). Needs an https web address.
 Multiplayer and voice use the free PeerJS server (0.peerjs.com). Voice only in friends rooms.
-Tuning numbers are at the top of js/game.js (TUNE). Bundle prices are in BUNDLES. Admin code is stored only as a hash.
+Tuning numbers are at the top of js/game.js (TUNE). Bundle prices are in BUNDLES. Greyson's code is never stored here, only a public key that checks it.
 To test multiplayer on one computer with a local server, add ?peerhost=127.0.0.1&peerport=9000 to the address.
 
 v2 (12/12/26): the 6 Meshy 3D bosses from the Roblox game (models/), each on its own island: Inferno Golem (Fire),
@@ -52,3 +52,19 @@ and leap across their island and slam down where you were. You can jump too: cli
 with the headset on (Settings > Hop to jump), or Space on a computer.
 Fix: friends now see boss rock throws, Imp fireballs and meteor showers (they were only showing for the host).
 Tuning: TUNE.jumpSpeed and TUNE.hopSpeed at the top of js/game.js; monster jumps in MOBS (jump: min, max, h, dur, every, r, dmg).
+
+v6 (12/16/26): Greyson is the only boss, cores come only in bundles, items, cosmetics, and the Rift Realm (PvP).
+Boss: new code (the old one stopped working). It makes a secret key on his device, and every other player's game checks a
+signature from that key, so nobody else can get the crown, the Admin Core or the boss tools. He owns every core and bundle.
+"Lock it" on the start screen lets someone else on the same headset play their own separate game.
+Bundles: the only way to get cores, and they hold only cores (no bonus coins; prices came down by the same amount).
+10 bundles: the 7 from before plus Fire Fusion, Sky Fusion and Dark Fusion. New players start with no core and exactly
+enough coins for the Starter Bundle. Old saves: every core you had became its whole bundle. Core rolling and fusing are gone:
+the Core Altar is now the Item Altar, the Fusion Altar is now the Core Bundles stand. Trading swaps whole bundles or cosmetics.
+Items (8): potion, shield, speed boots, spring boots, bomb, freeze orb, power crystal, phoenix feather. Wrist > Items, or the
+belt item: right hand at your hip + squeeze the grip (VR), Q (computer).
+Cosmetics (28): hats, face, back, suits, trails. Everyone sees them. Wardrobe at the Shrine shows you your look.
+3 Rift pieces are earned by knocking out 5, 15 and 30 real players.
+Rift Realm: purple portal at the Shrine. First to 5 knockouts wins. Powers do half damage to players, one hit takes 40 at most.
+Item pads, jump pads to 4 islets, pillars and crystals block shots. Alone? Two practice rivals show up.
+Admin > Fair Fights (on): Greyson's unlimited, god and speed rest inside the Rift. Settings: PVP, ITEMS, COSMETICS, BUNDLES.

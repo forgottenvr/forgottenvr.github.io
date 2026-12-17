@@ -65,10 +65,10 @@
       <p class="note">Voice chat is only in friends rooms. Public lobbies are play-only.<br>
         Tap a player's name tag to mute them. Your mic button is on your left wrist.</p>
       <div class="row" id="adminRow">
-        <input id="adminInput" maxlength="12" placeholder="ADMIN CODE" autocomplete="off" style="font-size:16px;letter-spacing:2px">
+        <input id="adminInput" maxlength="14" placeholder="GREYSON'S CODE" autocomplete="off" style="font-size:16px;letter-spacing:2px">
         <button class="small" id="btnAdmin">🔑 Unlock</button>
       </div>
-      <div id="adminBadge" class="note" style="display:none;color:#ffcd3c;font-weight:700">👑 Admin unlocked on this headset</div>
+      <div id="adminBadge" class="note" style="display:none;color:#ffcd3c;font-weight:700">👑 Greyson's game is open on this device<br><button class="small" id="btnLock" style="margin-top:8px">🔒 Lock it (someone else is playing)</button></div>
     </div>
 
     <div id="lobby">
@@ -78,12 +78,13 @@
       <div class="row"><button class="gold" id="btnVR">🥽 Enter VR</button></div>
       <div class="row"><button id="btnScreen">🖥️ Play on screen</button></div>
       <p class="note">On screen: WASD to move, mouse to look, click = power 1, right click = power 2,<br>
-        E = power 3, T = Titan, Z = creature (Space flies up), M = mute mic, P = admin panel.</p>
+        E = power 3, T = Titan, Z = creature (Space flies up), Q = use your item, Tab = menu, M = mute mic.<br>
+        The purple portal at the Shrine goes to the Rift Realm, where players can fight.</p>
     </div>
   </div>
 </div>
 
 <script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/game.js?v=5"></script>
+<script type="module" src="js/game.js?v=6"></script>
 </body>
 </html>

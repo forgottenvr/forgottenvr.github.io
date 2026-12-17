@@ -26,21 +26,72 @@ const TUNE = {
   jumpSpeed: 6.5,       // jump: how fast you leave the ground (6.5 = about 1.2 m high)
   hopSpeed: 1.4,        // hop to jump: how fast (m/s) your head has to go up for a real hop to count
 };
-const ADMIN_HASH = '9c8867a76510ac71d6b25d3b3091aa0d90d3871f1207416053b6b49aa8c69f91';
-const PEER_PREFIX = 'eotf-gv-';
+// ---- Greyson is the only boss. His code never leaves his device: it makes a secret key here, and every other player's
+// game checks a signature against this public key before it believes someone is the boss (see "boss proof").
+const BOSS_PUB = { kty: 'EC', crv: 'P-256', x: '9AKd8gdFsyfYmWlWiJc1TcB-PXogAZJ68FkNhWrhix4', y: 'bAuq32hiiGJl6iOZL3MUkzyu7OiGxjUdCMQvs-aFR9E' };
+const PEER_PREFIX = 'eotf-gv6-'; // v6 games only meet other v6 games
 const MAX_PLAYERS = 8;
 const ROLL_COST = 50;
-// Bundles in the shop. Tonight they cost coins earned in the game; when the game goes on the Meta store,
-// 'usd' becomes the real-money price through Meta's in-app purchases (Digital Goods API).
+const RIFT_EDGE = 700; // everything past this z is the Rift Realm (the PvP world)
+// Bundles in the shop: the ONLY way to get cores (Greyson's rule, 12/16). Each bundle holds cores and nothing else.
+// They cost coins earned in the game; when the game goes on the Meta store, 'usd' becomes the real-money price
+// through Meta's in-app purchases (Digital Goods API).
 const BUNDLES = [
-  { id: 'starter', name: 'Starter Bundle', price: 300, usd: 1.99, coins: 200, cores: ['Water Core', 'Fire Core', 'Earth Core'] },
-  { id: 'storm', name: 'Storm Bundle', price: 900, usd: 2.99, coins: 0, cores: ['Electric Core', 'Spider Core'] },
-  { id: 'void', name: 'Void Bundle', price: 1600, usd: 3.99, coins: 300, cores: ['Dimension Core', 'Gravity Core'] },
-  { id: 'mythic', name: 'Mythic Bundle', price: 3000, usd: 4.99, coins: 500, cores: ['Gravity Core', 'Teleport Core', 'Dimension Core'] },
-  { id: 'elements', name: 'Elements Bundle', price: 2500, usd: 4.99, coins: 300, cores: ['Nature Core', 'Ice Core', 'Light Core'] },
-  { id: 'night', name: 'Night Bundle', price: 2800, usd: 4.99, coins: 200, cores: ['Shadow Core', 'Rhythm Core'] },
-  { id: 'titan', name: 'Titan Bundle', price: 5000, usd: 6.99, coins: 500, cores: ['Titan Core', 'Earth Core'] },
+  { id: 'starter', name: 'Starter Bundle', price: 100, usd: 1.99, cores: ['Water Core', 'Fire Core', 'Earth Core'] },
+  { id: 'storm', name: 'Storm Bundle', price: 900, usd: 2.99, cores: ['Electric Core', 'Spider Core'] },
+  { id: 'void', name: 'Void Bundle', price: 1300, usd: 3.99, cores: ['Dimension Core', 'Gravity Core'] },
+  { id: 'elements', name: 'Elements Bundle', price: 2200, usd: 4.99, cores: ['Nature Core', 'Ice Core', 'Light Core'] },
+  { id: 'mythic', name: 'Mythic Bundle', price: 2500, usd: 4.99, cores: ['Gravity Core', 'Teleport Core', 'Dimension Core'] },
+  { id: 'night', name: 'Night Bundle', price: 2600, usd: 4.99, cores: ['Shadow Core', 'Rhythm Core'] },
+  { id: 'firefusion', name: 'Fire Fusion Bundle', price: 3000, usd: 4.99, fusion: true, cores: ['Steam Core', 'Magma Core', 'Venom Core'] },
+  { id: 'skyfusion', name: 'Sky Fusion Bundle', price: 3200, usd: 4.99, fusion: true, cores: ['Storm Core', 'Warp Core'] },
+  { id: 'titan', name: 'Titan Bundle', price: 4500, usd: 6.99, cores: ['Titan Core', 'Earth Core'] },
+  { id: 'darkfusion', name: 'Dark Fusion Bundle', price: 5000, usd: 6.99, fusion: true, cores: ['Void Core', 'Colossus Core'] },
 ];
+// Items: things you use up. Buy them, roll them at the Item Altar, find them in the daily chest or on the pads in the Rift.
+const ITEM_MAX = 9;
+const ITEMS = {
+  potion:  { n: 'Health Potion', s: 'Potion', e: '🧪', price: 30, color: 0xff4c7a, d: 'Heals 60 health', odds: 24 },
+  shield:  { n: 'Shield Bubble', s: 'Shield', e: '🛡', price: 50, color: 0x5ac8ff, d: 'Blocks the next 60 damage', odds: 16 },
+  boots:   { n: 'Speed Boots', s: 'Speed', e: '👟', price: 40, color: 0x4cff7a, d: 'Run faster for 20 seconds', odds: 16 },
+  spring:  { n: 'Spring Boots', s: 'Spring', e: '🦘', price: 35, color: 0xffa53c, d: 'Super jumps for 20 seconds', odds: 14 },
+  bomb:    { n: 'Rift Bomb', s: 'Bomb', e: '💣', price: 45, color: 0xff5a1e, d: 'Throw it: big boom where it lands', odds: 12 },
+  ice:     { n: 'Freeze Orb', s: 'Freeze', e: '❄', price: 45, color: 0x9fefff, d: 'Throw it: hurts and slows players', odds: 10 },
+  crystal: { n: 'Power Crystal', s: 'Power', e: '💎', price: 60, color: 0xc07bff, d: 'Powers hit 1.5x harder, 20 seconds', odds: 6 },
+  feather: { n: 'Phoenix Feather', s: 'Feather', e: '🪶', price: 120, color: 0xffcd3c, d: 'Saves you from one knockout by itself', odds: 2 },
+};
+// Cosmetics: just for looks, worn on your character, and everyone sees them. rift = earned by knocking out real players there.
+const SLOTS = { hat: '🎩 HATS', face: '🕶 FACE', back: '🦇 BACK', suit: '🧥 SUIT', trail: '✨ TRAIL' };
+const COSMETICS = {
+  catears:    { slot: 'hat', n: 'Cat Ears', price: 250 },
+  partyhat:   { slot: 'hat', n: 'Party Hat', price: 150 },
+  tophat:     { slot: 'hat', n: 'Top Hat', price: 300 },
+  headphones: { slot: 'hat', n: 'Headphones', price: 350 },
+  wizard:     { slot: 'hat', n: 'Wizard Hat', price: 500 },
+  viking:     { slot: 'hat', n: 'Viking Helmet', price: 600 },
+  halo:       { slot: 'hat', n: 'Halo', price: 900 },
+  rifthorns:  { slot: 'hat', n: 'Rift Horns', rift: 5 },
+  shades:     { slot: 'face', n: 'Cool Shades', price: 200 },
+  ninja:      { slot: 'face', n: 'Ninja Mask', price: 300 },
+  starglass:  { slot: 'face', n: 'Star Glasses', price: 350 },
+  cape:       { slot: 'back', n: 'Hero Cape', price: 400 },
+  starcape:   { slot: 'back', n: 'Galaxy Cape', price: 800 },
+  jetpack:    { slot: 'back', n: 'Jetpack', price: 700 },
+  batwings:   { slot: 'back', n: 'Bat Wings', price: 1000 },
+  riftcape:   { slot: 'back', n: 'Rift Cape', rift: 15 },
+  red:        { slot: 'suit', n: 'Crimson Suit', price: 150, color: 0xa3161f, metal: 0.1 },
+  ocean:      { slot: 'suit', n: 'Ocean Suit', price: 150, color: 0x0e6ca8, metal: 0.1 },
+  forest:     { slot: 'suit', n: 'Forest Suit', price: 150, color: 0x1f7a3a, metal: 0.1 },
+  candy:      { slot: 'suit', n: 'Candy Suit', price: 300, color: 0xff6fb8, metal: 0.1 },
+  snow:       { slot: 'suit', n: 'Snow Suit', price: 300, color: 0xe6edf5, metal: 0.1 },
+  chrome:     { slot: 'suit', n: 'Chrome Suit', price: 800, color: 0xc9d3de, metal: 0.95 },
+  goldsuit:   { slot: 'suit', n: 'Gold Suit', price: 1200, color: 0xffb52e, metal: 0.9 },
+  sparkle:    { slot: 'trail', n: 'Sparkle Trail', price: 400, colors: [0xfff6b0, 0xffcd3c, 0xffffff] },
+  flame:      { slot: 'trail', n: 'Flame Trail', price: 600, colors: [0xff5a00, 0xffa53c, 0xff2a00] },
+  frost:      { slot: 'trail', n: 'Frost Trail', price: 600, colors: [0xdff8ff, 0x9fefff, 0x5ac8ff] },
+  slime:      { slot: 'trail', n: 'Slime Trail', price: 500, colors: [0x78ff3c, 0x3fdc5a, 0xb6ff8a] },
+  rifttrail:  { slot: 'trail', n: 'Rift Trail', rift: 30, colors: [0xb400ff, 0xff3df0, 0x2ee6ff] },
+};
 
 // ============================================================ cores (same family as the Roblox game)
 // Every core from Greyson's Roblox game: its 3 powers (p), Titan form and creature.
@@ -62,7 +113,7 @@ const CORES = {
   'Light Core':    { color: 0xfff6b0, rarity: 'Mythic',    odds: 2,  dmg: 28, p: ['LightBeam', 'Radiance', 'Judgment'], cd: [3, 10, 12], titan: { name: 'Radiant Titan', passive: 'Heal' }, creature: 'Sun Griffin' },
   'Rhythm Core':   { color: 0xff4fd8, rarity: 'Mythic',    odds: 2,  dmg: 26, p: ['BeatBlast', 'BassDrop', 'Encore'], cd: [3, 9, 12], titan: { name: 'Rockstar Titan', passive: 'Speed' }, creature: 'Disco Dragon' },
   'Admin Core':    { color: 0xffffff, rarity: 'OP',        odds: 0,  dmg: 50, p: ['AdminPower', 'MeteorShower', 'Supernova'], cd: [2, 8, 12], titan: { name: 'Celestial Titan', passive: 'Royal', size: 5 }, creature: 'Golden Phoenix', admin: true },
-  // Fusion cores: made at the Fusion Altar from two cores you own (75 coins)
+  // Fusion cores: two elements in one (they come in the three Fusion bundles)
   'Steam Core':    { color: 0xe1e1eb, rarity: 'Fusion', odds: 0, dmg: 22, fusion: ['Fire Core', 'Water Core'], p: ['SteamJet', 'FogCloak', 'Geyser'], cd: [4, 12, 12], titan: { name: 'Steam Titan', passive: 'Burn' }, creature: 'Steam Serpent' },
   'Magma Core':    { color: 0xff3c00, rarity: 'Fusion', odds: 0, dmg: 24, fusion: ['Fire Core', 'Earth Core'], p: ['LavaBall', 'Eruption', 'MagmaArmor'], cd: [4, 10, 16], titan: { name: 'Volcano Titan', passive: 'Burn' }, creature: 'Lava Hound' },
   'Venom Core':    { color: 0x78ff3c, rarity: 'Fusion', odds: 0, dmg: 22, fusion: ['Spider Core', 'Fire Core'], p: ['PoisonSpit', 'ToxicCloud', 'VenomFangs'], cd: [3, 11, 10], titan: { name: 'Toxic Titan', passive: 'Poison' }, creature: 'Venom Scorpion' },
@@ -72,30 +123,64 @@ const CORES = {
   'Colossus Core': { color: 0xa02814, rarity: 'Fusion', odds: 0, dmg: 30, fusion: ['Titan Core', 'Earth Core'], p: ['MountainCrush', 'ColossusCharge', 'Earthshatter'], cd: [6, 9, 12], titan: { name: 'Colossus King', passive: 'Armor', size: 4 }, creature: 'War Mammoth' },
 };
 const CORE_NAMES = Object.keys(CORES);
-const PLAYABLE = CORE_NAMES.filter((n) => !CORES[n].admin && !CORES[n].fusion); // what the altar can roll
 const GIVEABLE = CORE_NAMES.filter((n) => !CORES[n].admin);
 const MAIN_CORES = CORE_NAMES.filter((n) => !CORES[n].fusion);
 const short = (n) => n.replace(' Core', '');
+// no bundle yet = no core yet: just a small glove blast, no powers, Titan or creature
+const NO_CORE = { color: 0xb9c4d6, rarity: '', dmg: 10, none: true, p: [], cd: [], titan: { name: '', passive: '' }, creature: '' };
+const coreLook = (n) => CORES[n] || NO_CORE;
 
 // ============================================================ save (on this headset / computer)
-const SAVE_KEY = 'eotf-vr-save-v1';
+// v6: bundles are what you own; your cores come from them. Greyson's boss game is its own save ('boss'), so someone
+// else on the same headset plays their own game when the crown is locked. The old v5 save is left alone as a backup.
+const OLD_SAVE_KEY = 'eotf-vr-save-v1';
+const SLOT_KEY = 'eotf-vr-slot';
+const SAVE_KEYS = { main: 'eotf-vr-save-v2', boss: 'eotf-vr-boss-v2' };
 const ADJ = ['Swift', 'Mighty', 'Blazing', 'Frosty', 'Shadow', 'Thunder', 'Cosmic', 'Wild', 'Lucky', 'Brave'];
 const NOUN = ['Dragon', 'Wolf', 'Titan', 'Phoenix', 'Shark', 'Golem', 'Fox', 'Wraith', 'Comet', 'Knight'];
 const makeName = () => ADJ[(Math.random() * ADJ.length) | 0] + NOUN[(Math.random() * NOUN.length) | 0] + ((Math.random() * 90 + 10) | 0);
+const readSave = (k) => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+const writeSave = (k, v) => { try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch (e) { /* storage off */ } };
+const freshSave = () => ({ v: 6, name: makeName(), bundles: [], core: '', coins: 100 });
+// old saves: every core you had becomes its whole bundle, so nobody loses anything and no core is left without a bundle
+function upgradeSave(old) {
+  const s = { ...old, v: 6, bundles: [] };
+  for (const n of old.owned || []) {
+    if (!CORES[n] || CORES[n].admin) continue;
+    if (BUNDLES.some((b) => s.bundles.includes(b.id) && b.cores.includes(n))) continue;
+    const b = BUNDLES.filter((x) => x.cores.includes(n)).sort((a, c) => a.price - c.price)[0];
+    if (b) s.bundles.push(b.id);
+  }
+  delete s.owned;
+  delete s.admin;
+  return s;
+}
+let slot = (() => { try { return localStorage.getItem(SLOT_KEY) === 'boss' ? 'boss' : 'main'; } catch (e) { return 'main'; } })();
 function loadSave() {
-  try {
-    const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-    if (s && Array.isArray(s.owned)) return s;
-  } catch (e) { /* new save */ }
-  const starter = Math.random() < 0.5 ? 'Water Core' : 'Fire Core';
-  return { name: makeName(), owned: [starter], core: starter, coins: 100, admin: false };
+  const s = readSave(SAVE_KEYS[slot]);
+  if (s && s.v === 6 && (slot === 'main' || s.bossKey)) return s;
+  slot = 'main';
+  const m = readSave(SAVE_KEYS.main);
+  if (m && m.v === 6) return m;
+  const old = readSave(OLD_SAVE_KEY);
+  if (old && Array.isArray(old.owned)) {
+    if (old.admin) {
+      // this device had the old admin code: keep that game (coins, badges, name) for Greyson's new code to open
+      if (!readSave(SAVE_KEYS.boss)) writeSave(SAVE_KEYS.boss, upgradeSave(old));
+    } else return upgradeSave(old);
+  }
+  return freshSave();
 }
 const save = loadSave();
+save.bundles = (save.bundles || []).filter((id) => BUNDLES.some((b) => b.id === id));
+save.items = save.items || {};
+save.looks = (save.looks || []).filter((id) => COSMETICS[id]);
+save.look = save.look || {};
+for (const k of Object.keys(save.look)) if (!COSMETICS[save.look[k]] || COSMETICS[save.look[k]].slot !== k) delete save.look[k];
 function persist() {
-  save.owned = [...me.owned];
   save.core = me.core;
   save.coins = me.coins;
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* storage off */ }
+  writeSave(SAVE_KEYS[slot], save);
 }
 
 // ============================================================ renderer, scene, camera rig
@@ -130,15 +215,16 @@ const TIMES = {
   day:     { top: 0x3f7fe0, bottom: 0xbfe3ff, fog: 0xbfe3ff, sun: 1.6, amb: 0.9, sunColor: 0xfff2d6 },
   sunset:  { top: 0x2b2a6b, bottom: 0xff9a52, fog: 0xffb37a, sun: 1.1, amb: 0.6, sunColor: 0xffa060 },
   night:   { top: 0x05061a, bottom: 0x1b1f4a, fog: 0x141836, sun: 0.35, amb: 0.35, sunColor: 0x8fa0ff },
+  rift:    { top: 0x070212, bottom: 0x4a1560, fog: 0x2a0d3e, sun: 1.5, amb: 0.75, sunColor: 0xffb9e6, night: 1, env: 0.3 },
 };
-const skyUniforms = { top: { value: new THREE.Color() }, bottom: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(40, 80, 20).normalize() }, time: { value: 0 }, night: { value: 0 } };
+const skyUniforms = { top: { value: new THREE.Color() }, bottom: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(40, 80, 20).normalize() }, time: { value: 0 }, night: { value: 0 }, rift: { value: 0 } };
 const sky = new THREE.Mesh(
   new THREE.SphereGeometry(450, 24, 12),
   new THREE.ShaderMaterial({
     uniforms: skyUniforms, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     // gradient sky + real sun with glow + drifting clouds + stars at night
-    fragmentShader: `uniform vec3 top; uniform vec3 bottom; uniform vec3 sunDir; uniform float time; uniform float night; varying vec3 vD;
+    fragmentShader: `uniform vec3 top; uniform vec3 bottom; uniform vec3 sunDir; uniform float time; uniform float night; uniform float rift; varying vec3 vD;
       float hsh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float vno(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
         return mix(mix(hsh(i), hsh(i+vec2(1.0,0.0)), f.x), mix(hsh(i+vec2(0.0,1.0)), hsh(i+vec2(1.0,1.0)), f.x), f.y); }
@@ -155,6 +241,7 @@ const sky = new THREE.Mesh(
           float c = smoothstep(0.48, 0.82, f) * smoothstep(0.0, 0.2, d.y);
           float shade = smoothstep(0.55, 0.95, f);
           vec3 cc = mix(vec3(1.0), mix(bottom, vec3(0.62, 0.66, 0.74), 0.6), shade*0.6) * (1.0 - night*0.8);
+          cc = mix(cc, bottom * 2.2 + vec3(0.16, 0.0, 0.14), rift);
           cc += sunCol * pow(sd, 6.0) * 0.4;
           col = mix(col, cc, c*0.9);
           float st = step(0.9965, hsh(floor(d.xz/(d.y + 0.3)*220.0))) * night * smoothstep(0.05, 0.3, d.y) * (1.0 - c);
@@ -173,18 +260,20 @@ const sun = new THREE.DirectionalLight(0xfff2d6, 1.6);
 sun.position.set(40, 80, 20);
 scene.add(sun);
 let timeName = 'day';
-function setTime(name) {
+let inRift = false; // am I in the PvP realm right now?
+function setTime(name) { timeName = name; paintSky(inRift ? 'rift' : name); }
+function paintSky(name) {
   const t = TIMES[name] || TIMES.day;
-  timeName = name;
   skyUniforms.top.value.set(t.top);
   skyUniforms.bottom.value.set(t.bottom);
   scene.fog.color.set(t.fog);
   sun.intensity = t.sun;
   sun.color.set(t.sunColor);
   hemi.intensity = t.amb;
-  skyUniforms.night.value = name === 'night' ? 1 : 0;
+  skyUniforms.night.value = name === 'night' || name === 'rift' ? 1 : 0;
+  skyUniforms.rift.value = name === 'rift' ? 1 : 0;
   for (const l of nightLights) l.visible = name !== 'day';
-  if (typeof scene !== 'undefined' && scene.environment) scene.environmentIntensity = name === 'night' ? 0.12 : name === 'sunset' ? 0.25 : 0.38;
+  if (typeof scene !== 'undefined' && scene.environment) scene.environmentIntensity = t.env || (name === 'night' ? 0.12 : name === 'sunset' ? 0.25 : 0.38);
 }
 const nightLights = [];
 
@@ -542,7 +631,7 @@ for (let i = 0; i < ISLANDS.length; i++) {
       const a = Math.random() * Math.PI * 2;
       const rr = Math.sqrt(Math.random()) * (isl.r - 0.6);
       const x = isl.x + Math.cos(a) * rr, z = isl.z + Math.sin(a) * rr;
-      if (isl.name === 'Shrine' && (rr < 3.4 || Math.hypot(x - 3.4, z - 2.2) < 1.8 || Math.hypot(x + 3.2, z - 2.2) < 1.8)) { i--; continue; }
+      if (isl.name === 'Shrine' && (rr < 3.4 || Math.hypot(x - 3.4, z - 2.2) < 1.8 || Math.hypot(x + 3.2, z - 2.2) < 1.8 || Math.hypot(x + 5.9, z - 3.4) < 1.1 || Math.hypot(x - 7.2, z - 6.6) < 2.1)) { i--; continue; }
       if (isl.name === 'Water Island' && Math.hypot(x - (isl.x - 6), z - (isl.z - 5)) < 5.4) { i--; continue; }
       if (nz(x * 0.25, z * 0.25) < 0.38) { i--; if (Math.random() < 0.02) i++; continue; } // grass grows in clumps
       const sc = rand(0.8, 1.6);
@@ -765,6 +854,7 @@ function updateNature(t, dt, head) {
 }
 
 function groundAt(x, z) {
+  if (z > RIFT_EDGE) return riftGround(x, z);
   for (const isl of ISLANDS) {
     const dx = x - isl.x;
     const dz = z - isl.z;
@@ -784,7 +874,7 @@ function islandAt(x, z) {
   return null;
 }
 
-// ============================================================ Core Altar orbs (touch to roll)
+// ============================================================ Item Altar orb (touch to roll for an item)
 const altarOrb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45, 2), glowMat(0xaa78ff));
 altarOrb.position.set(0, 1.5, 0);
 scene.add(altarOrb);
@@ -834,14 +924,20 @@ function sfx(kind) {
 // ============================================================ the local player
 const me = {
   id: 'local', name: save.name, hp: 100, maxHp: 100, coins: save.coins, core: save.core,
-  owned: new Set(save.owned), vy: 0, flying: false, titanUntil: 0, creatureUntil: 0,
+  owned: new Set(), items: save.items, vy: 0, flying: false, titanUntil: 0, creatureUntil: 0,
   cd: { p1: 0, p2: 0, p3: 0, titan: 0, creature: 0 },
-  admin: !!save.admin, unlimited: false, god: false, speedy: false,
+  admin: slot === 'boss' && !!save.bossKey, unlimited: false, god: false, speedy: false,
   handPowers: true, armRun: true, mic: true, deadUntil: 0, scale: 1,
 };
-if (!me.owned.has(me.core)) me.core = [...me.owned][0];
-if (me.admin) for (const n of CORE_NAMES) me.owned.add(n);
-const coreInfo = () => CORES[me.core] || CORES['Water Core'];
+// your cores are whatever your bundles hold. Greyson has every core in the game, and he's the only one with the Admin Core.
+function refreshCores() {
+  me.owned.clear();
+  if (me.admin) for (const n of CORE_NAMES) me.owned.add(n);
+  else for (const b of BUNDLES) if (save.bundles.includes(b.id)) for (const n of b.cores) me.owned.add(n);
+  if (!me.owned.has(me.core)) me.core = me.admin ? 'Admin Core' : [...me.owned][0] || '';
+}
+refreshCores();
+const coreInfo = () => coreLook(me.core);
 
 // ============================================================ toasts
 let toastText = '';
@@ -969,7 +1065,8 @@ function solveJoint(S, W, a, b, pole, out) {
   pp.normalize();
   return out.copy(S).addScaledVector(dir, x * Math.min(1, dist / d)).addScaledVector(pp, h);
 }
-const suitMat = new THREE.MeshStandardMaterial({ color: 0x2c1d5c, roughness: 0.72, metalness: 0.05 });
+const SUIT_COLOR = 0x2c1d5c;
+const suitMat = new THREE.MeshStandardMaterial({ color: SUIT_COLOR, roughness: 0.72, metalness: 0.05 });
 const gloveMat = new THREE.MeshStandardMaterial({ color: 0x1c1430, roughness: 0.5, metalness: 0.2 });
 const skinMat = new THREE.MeshStandardMaterial({ color: 0xf0d6b8, roughness: 0.65 });
 const bootMat = new THREE.MeshStandardMaterial({ color: 0x15101f, roughness: 0.6, metalness: 0.1 });
@@ -1136,7 +1233,7 @@ function tryJump() {
   if (!me.grounded || me.flying || t < me.deadUntil || t - (me.lastJump || 0) < 0.35) return;
   me.lastJump = t;
   const titanJump = t < me.titanUntil && coreInfo().titan && coreInfo().titan.passive === 'Jump';
-  me.vy = TUNE.jumpSpeed * Math.sqrt(me.scale) * (titanJump ? 1.6 : 1) * (me.admin ? 1.15 : 1);
+  me.vy = TUNE.jumpSpeed * Math.sqrt(me.scale) * (titanJump ? 1.6 : 1) * (t < (me.springUntil || 0) ? 1.75 : 1) * (me.admin ? 1.15 : 1);
   me.grounded = false;
   sfx('jump');
   buzzBoth(0.25, 40);
@@ -1162,12 +1259,15 @@ function menu(page, data = {}) {
   if (desktopMenuOpen) drawDesktopMenu();
 }
 function btns(list) {
-  // 2 columns of buttons under the header
+  // 2 columns of buttons under the header (a full-width button gets its own row)
   const out = [];
-  list.forEach((b, i) => {
-    const col = b.full ? 0 : i % 2;
-    out.push({ ...b, x: b.full ? 20 : 20 + col * 241, y: 190 + Math.floor(i / 2) * 86, w: b.full ? 472 : 231, h: 74 });
-  });
+  let col = 0;
+  let row = 0;
+  for (const b of list) {
+    if (b.full && col) { col = 0; row++; }
+    out.push({ ...b, x: b.full ? 20 : 20 + col * 241, y: 190 + row * 86, w: b.full ? 472 : 231, h: 74 });
+    if (b.full || col) { col = 0; row++; } else col = 1;
+  }
   return out;
 }
 function pageButtons() {
@@ -1180,6 +1280,8 @@ function pageButtons() {
         { t: chestReady() ? '📖 BOOK 🎁' : '📖 BOOK', go: () => menu('book') },
         { t: '🧭 TRAVEL', go: () => menu('travel') },
         { t: '🛒 SHOP', go: () => menu('shop') },
+        { t: '🎒 ITEMS', go: () => menu('items') },
+        { t: '🎩 MY LOOK', go: () => menu('looks') },
         { t: 'TRADE', go: () => (net.players.size ? menu('tradePlayer', { p: 0 }) : toast('No one else here to trade with')) },
         { t: '⚙ SETTINGS', go: () => menu('settings') },
       ];
@@ -1209,7 +1311,7 @@ function pageButtons() {
     case 'travel': {
       const list = PLACES.map((pl) => ({ t: pl.n, go: () => travelTo(pl) }));
       list.push({ t: net.players.size ? '👥 TO A FRIEND' : '', go: net.players.size ? () => menu('travelFriend') : null });
-      list.push({ t: '◀ BACK', full: true, go: () => menu('home') });
+      list.push({ t: '◀ BACK', go: () => menu('home') });
       return btns(list);
     }
     case 'travelFriend': {
@@ -1217,64 +1319,99 @@ function pageButtons() {
       list.push({ t: '◀ BACK', full: true, go: () => menu('travel') });
       return btns(list);
     }
-    case 'fusion': {
-      const fusions = CORE_NAMES.filter((n) => CORES[n].fusion);
-      const list = fusions.map((n) => {
-        const C = CORES[n];
-        const have = me.owned.has(n);
-        const can = C.fusion.every((x) => me.owned.has(x));
-        return { t: `${have ? '✓ ' : can ? '' : '🔒 '}${short(n)} = ${C.fusion.map(short).join('+')}`, color: C.color, go: () => fuse(n) };
-      });
-      list.push({ t: '◀ BACK', go: () => menu('cores') });
-      return btns(list);
-    }
-    case 'shop': {
-      const list = BUNDLES.map((b) => {
-        const have = b.cores.every((n) => me.owned.has(n));
-        return { t: `${b.name.replace(' Bundle', '')} · ${b.price}${have ? ' ✓' : ''}`, color: CORES[b.cores[b.cores.length - 1]].color, go: () => menu('bundle', { id: b.id }) };
-      });
-      list.push({ t: '◀ BACK', go: () => menu('home') });
+    case 'shop':
+      return btns([
+        { t: '📦 CORE BUNDLES', full: true, go: () => menu('bundles', { p: 0 }) },
+        { t: '🧪 ITEMS', go: () => menu('items') },
+        { t: '🎩 COSMETICS', go: () => menu('looks') },
+        { t: '◀ BACK', full: true, go: () => menu('home') },
+      ]);
+    case 'bundles': {
+      const pg = d.p || 0;
+      const list = BUNDLES.slice(pg * 8, pg * 8 + 8).map((b) => ({ t: `${hasBundle(b) ? '✓ ' : ''}${b.name.replace(' Bundle', '')}${hasBundle(b) ? '' : ' · ' + b.price}`, color: CORES[b.cores[0]].color, go: () => menu('bundle', { id: b.id, p: pg }) }));
+      while (list.length < 8) list.push({ t: '', go: null });
+      list.push({ t: BUNDLES.length > 8 ? (pg ? '◀ PAGE 1' : 'MORE ▶') : '', go: () => menu('bundles', { p: pg ? 0 : 1 }) });
+      list.push({ t: '◀ BACK', go: () => menu('shop') });
       return btns(list);
     }
     case 'bundle': {
       const b = BUNDLES.find((x) => x.id === d.id);
       return btns([
-        { t: `BUY · ${b.price} coins`, go: () => buyBundle(b) },
-        { t: '◀ BACK', go: () => menu('shop') },
+        { t: hasBundle(b) ? '✓ YOU HAVE IT' : `BUY · ${b.price} coins`, go: hasBundle(b) ? null : () => buyBundle(b) },
+        { t: '◀ BACK', go: () => menu('bundles', { p: d.p || 0 }) },
+      ]).map((x) => ({ ...x, y: x.y + 260 }));
+    }
+    case 'items': {
+      const list = Object.entries(ITEMS).map(([id, I]) => ({ t: `${I.e} ${I.s} ×${me.items[id] || 0}${save.quick === id ? ' ★' : ''}`, color: I.color, go: () => menu('item', { id }) }));
+      list.push({ t: '🛒 SHOP', go: () => menu('shop') });
+      list.push({ t: '◀ BACK', go: () => menu('home') });
+      return btns(list);
+    }
+    case 'item': {
+      const I = ITEMS[d.id];
+      const have = me.items[d.id] || 0;
+      return btns([
+        { t: `BUY · ${I.price} coins`, go: () => buyItem(d.id) },
+        { t: d.id === 'feather' ? 'WORKS BY ITSELF' : 'USE', go: have && d.id !== 'feather' ? () => useItem(d.id) : null },
+        { t: save.quick === d.id ? '★ ON YOUR BELT' : 'PUT ON BELT', go: d.id === 'feather' || save.quick === d.id ? null : () => { save.quick = d.id; persist(); toast(`${I.n} is on your belt`); } },
+        { t: '◀ BACK', go: () => menu('items') },
+      ]).map((x) => ({ ...x, y: x.y + 180 }));
+    }
+    case 'looks': {
+      const list = Object.entries(SLOTS).map(([k, t]) => ({ t, go: () => menu('lookSlot', { k }) }));
+      list.push({ t: '🚫 TAKE ALL OFF', go: () => { save.look = {}; changedLook(); } });
+      list.push({ t: '◀ BACK', full: true, go: () => menu('home') });
+      return btns(list);
+    }
+    case 'lookSlot': {
+      const list = Object.entries(COSMETICS).filter(([, c]) => c.slot === d.k).map(([id, c]) => {
+        const have = ownsLook(id);
+        return { t: `${save.look[d.k] === id ? '★ ' : have ? '✓ ' : c.rift ? '🔒 ' : ''}${c.n}${have || c.rift ? '' : ' · ' + c.price}`, color: c.color !== undefined ? c.color : c.colors ? c.colors[0] : c.rift ? 0xff3df0 : undefined, go: () => (have ? wearLook(id) : menu('look', { id })) };
+      });
+      list.push({ t: '◀ BACK', full: list.length % 2 === 0, go: () => menu('looks') });
+      return btns(list);
+    }
+    case 'look': {
+      const c = COSMETICS[d.id];
+      return btns([
+        { t: c.rift ? `🔒 ${Math.min(c.rift, save.stats.riftKOs || 0)}/${c.rift} KOs` : `BUY · ${c.price} coins`, go: c.rift ? null : () => buyLook(d.id) },
+        { t: '◀ BACK', go: () => menu('lookSlot', { k: c.slot }) },
       ]).map((x) => ({ ...x, y: x.y + 260 }));
     }
     case 'cores': {
       const owned = CORE_NAMES.filter((n) => me.owned.has(n));
       const page = d.p || 0;
-      const shown = owned.slice(page * 4, page * 4 + 4);
+      const shown = owned.slice(page * 6, page * 6 + 6);
       const list = shown.map((n) => ({ t: (n === me.core ? '★ ' : '') + short(n), color: CORES[n].color, go: () => equip(n) }));
-      while (list.length < 4) list.push({ t: '', go: null });
-      list.push({ t: `ROLL (${ROLL_COST} coins)`, go: () => roll() });
-      list.push({ t: owned.length > (page + 1) * 4 ? 'MORE ▶' : '', go: owned.length > (page + 1) * 4 ? () => menu('cores', { p: page + 1 }) : null });
-      list.push({ t: `⚗ FUSION (${FUSE_COST})`, go: () => menu('fusion') });
-      list.push({ t: '◀ BACK', go: () => (page ? menu('cores', { p: page - 1 }) : menu('home')) });
+      while (list.length < 6) list.push({ t: '', go: null });
+      const more = owned.length > (page + 1) * 6;
+      list.push({ t: '📦 GET BUNDLES', go: () => menu('bundles', { p: 0 }) });
+      list.push({ t: more ? 'MORE ▶' : '', go: more ? () => menu('cores', { p: page + 1 }) : null });
+      list.push({ t: '◀ BACK', full: true, go: () => (page ? menu('cores', { p: page - 1 }) : menu('home')) });
       return btns(list);
     }
     case 'tradePlayer':
     case 'givePlayer': {
-      const list = [...net.players.values()].slice(0, 6).map((p) => ({ t: p.name, go: () => menu(wrist.page === 'givePlayer' ? 'giveCore' : 'tradeGive', { to: p.id, toName: p.name, p: 0 }) }));
+      const list = [...net.players.values()].slice(0, 6).map((p) => ({ t: p.name, go: () => menu(wrist.page === 'givePlayer' ? 'giveBundle' : 'tradeGive', { to: p.id, toName: p.name, p: 0 }) }));
       list.push({ t: '◀ BACK', full: true, go: () => menu(wrist.page === 'givePlayer' ? 'admin' : 'home') });
       return btns(list);
     }
     case 'tradeGive': {
-      const mine = CORE_NAMES.filter((n) => me.owned.has(n) && !CORES[n].admin);
+      const them = net.players.get(d.to);
+      const mine = myThings().filter((x) => !(them && them.things || []).includes(x));
       const pg = d.p || 0;
-      const list = mine.slice(pg * 6, pg * 6 + 6).map((n) => ({ t: 'Give ' + short(n), color: CORES[n].color, go: () => menu('tradeWant', { ...d, give: n, p: 0 }) }));
+      const list = mine.slice(pg * 6, pg * 6 + 6).map((x) => ({ t: 'Give ' + thingName(x), color: thingColor(x), go: () => menu('tradeWant', { ...d, give: x, p: 0 }) }));
+      if (!mine.length) list.push({ t: 'Nothing to trade yet', go: null });
       if (mine.length > 6) list.push({ t: 'MORE ▶', go: () => menu('tradeGive', { ...d, p: (pg + 1) * 6 < mine.length ? pg + 1 : 0 }) });
       list.push({ t: '◀ BACK', go: () => menu('tradePlayer') });
       return btns(list);
     }
     case 'tradeWant': {
       const them = net.players.get(d.to);
-      const theirs = (them ? them.owned : []).filter((n) => CORES[n] && !CORES[n].admin);
+      const theirs = (them && them.things || []).filter((x) => thingName(x) && !hasThing(x));
       const pg = d.p || 0;
-      const list = theirs.slice(pg * 6, pg * 6 + 6).map((n) => ({ t: 'Want ' + short(n), color: CORES[n].color, go: () => sendTrade(d.to, d.give, n) }));
-      if (!theirs.length) list.push({ t: 'They have no cores to trade', go: null });
+      const list = theirs.slice(pg * 6, pg * 6 + 6).map((x) => ({ t: 'Want ' + thingName(x), color: thingColor(x), go: () => sendTrade(d.to, d.give, x) }));
+      if (!theirs.length) list.push({ t: 'Nothing you need', go: null });
       if (theirs.length > 6) list.push({ t: 'MORE ▶', go: () => menu('tradeWant', { ...d, p: (pg + 1) * 6 < theirs.length ? pg + 1 : 0 }) });
       list.push({ t: '◀ BACK', go: () => menu('tradeGive', { ...d, p: 0 }) });
       return btns(list);
@@ -1286,13 +1423,13 @@ function pageButtons() {
       ]);
     case 'admin': {
       const list = [
-        { t: me.unlimited ? '♾ UNLIMITED: ON' : '♾ UNLIMITED: OFF', go: () => { me.unlimited = !me.unlimited; menu('admin'); } },
-        { t: me.god ? '🛡 GOD: ON' : '🛡 GOD: OFF', go: () => { me.god = !me.god; menu('admin'); } },
-        { t: me.speedy ? '⚡ SPEED: ON' : '⚡ SPEED: OFF', go: () => { me.speedy = !me.speedy; menu('admin'); } },
-        { t: '❤ HEAL', go: () => { me.hp = me.maxHp; toast('Healed!'); } },
+        { t: me.unlimited ? '♾ UNLIMITED: ON' : '♾ UNLIMITED: OFF', go: () => adminSwitch('unlimited') },
+        { t: me.god ? '🛡 GOD: ON' : '🛡 GOD: OFF', go: () => adminSwitch('god') },
+        { t: me.speedy ? '⚡ SPEED: ON' : '⚡ SPEED: OFF', go: () => adminSwitch('speedy') },
+        { t: '❤ HEAL', go: () => { if (inRift && save.fair !== false) return toast('Fair Fights is on in the Rift'); me.hp = me.maxHp; toast('Healed!'); } },
         { t: '👹 SPAWN BOSS', go: () => menu('spawnBoss') },
-        { t: '🧹 CLEAR BOSSES', go: () => adminClearBosses() },
-        { t: '🎁 GIVE CORE', go: () => (net.players.size ? menu('givePlayer') : toast('No one else here')) },
+        { t: save.fair !== false ? '⚔ FAIR FIGHTS: ON' : '⚔ FAIR FIGHTS: OFF', go: () => { save.fair = save.fair === false; persist(); fairFight(); menu('admin'); } },
+        { t: '🎁 GIVE BUNDLE', go: () => (net.players.size ? menu('givePlayer') : toast('No one else here')) },
         { t: '🌗 TIME: ' + timeName.toUpperCase(), go: () => adminTime() },
         { t: '+1000 COINS', go: () => { me.coins += 1000; persist(); menu('admin'); } },
         { t: '◀ BACK', go: () => menu('home') },
@@ -1303,13 +1440,15 @@ function pageButtons() {
       const list = BOSS_ORDER.map((k) => ({ t: BOSSES[k].name, color: BOSSES[k].color, go: () => adminSpawnBoss(k) }));
       list.push({ t: '⚔ START RAID', go: () => { adminStartRaid(); menu('admin'); } });
       list.push({ t: '🌟 START EVENT', go: () => { adminEvent(); menu('admin'); } });
+      list.push({ t: '🧹 CLEAR BOSSES', go: () => adminClearBosses() });
       list.push({ t: '◀ BACK', go: () => menu('admin') });
       return btns(list);
     }
-    case 'giveCore': {
-      const list = GIVEABLE.slice(d.p * 6, d.p * 6 + 6).map((n) => ({ t: 'Give ' + short(n), color: CORES[n].color, go: () => adminGive(d.to, n) }));
-      list.push({ t: d.p ? '◀ PREV' : '◀ BACK', go: () => (d.p ? menu('giveCore', { ...d, p: d.p - 1 }) : menu('givePlayer')) });
-      list.push({ t: GIVEABLE.length > (d.p + 1) * 6 ? 'MORE ▶' : '', go: GIVEABLE.length > (d.p + 1) * 6 ? () => menu('giveCore', { ...d, p: d.p + 1 }) : null });
+    case 'giveBundle': {
+      const list = BUNDLES.slice(d.p * 6, d.p * 6 + 6).map((b) => ({ t: b.name.replace(' Bundle', ''), color: CORES[b.cores[0]].color, go: () => adminGive(d.to, b.id) }));
+      while (list.length < 6) list.push({ t: '', go: null });
+      list.push({ t: d.p ? '◀ PREV' : '◀ BACK', go: () => (d.p ? menu('giveBundle', { ...d, p: d.p - 1 }) : menu('givePlayer')) });
+      list.push({ t: BUNDLES.length > (d.p + 1) * 6 ? 'MORE ▶' : '', go: BUNDLES.length > (d.p + 1) * 6 ? () => menu('giveBundle', { ...d, p: d.p + 1 }) : null });
       return btns(list);
     }
     default:
@@ -1332,7 +1471,7 @@ function drawWrist(target = wrist.canvas) {
   c.font = 'bold 40px system-ui, sans-serif';
   c.textAlign = 'left';
   c.textBaseline = 'alphabetic';
-  c.fillText(short(me.core) + (me.admin ? '  👑' : ''), 26, 58);
+  c.fillText((short(me.core) || 'No core yet') + (me.admin ? '  👑' : ''), 26, 58, 300);
   c.font = 'bold 28px system-ui, sans-serif';
   c.fillStyle = '#ffcd3c';
   c.textAlign = 'right';
@@ -1347,7 +1486,8 @@ function drawWrist(target = wrist.canvas) {
   c.fillStyle = '#b9acd9';
   c.font = '24px system-ui, sans-serif';
   const where = net.mode === 'friends' ? 'Room ' + net.code : net.mode === 'public' ? 'Public lobby' : 'Solo';
-  c.fillText(`${where} · ${net.players.size + 1} playing`, 26, 140);
+  c.fillText(inRift ? `⚔ Rift Realm · ${me.kos || 0}/${PVP.winAt} KOs` : `${where} · ${net.players.size + 1} playing`, 26, 140);
+  if (me.shieldHp > 0) { c.textAlign = 'right'; c.fillText('🛡 ' + Math.ceil(me.shieldHp), W - 26, 140); c.textAlign = 'left'; }
   if (wrist.page === 'tradeAsk') {
     const d = wrist.data;
     c.fillStyle = '#ffffff';
@@ -1369,8 +1509,20 @@ function drawWrist(target = wrist.canvas) {
       c.fillStyle = '#' + new THREE.Color(CORES[n].color).getHexString();
       c.fillText(`• ${n} (${CORES[n].rarity})${me.owned.has(n) ? '  ✓ have' : ''}`, 26, 262 + i * 36);
     });
+    c.fillStyle = '#b9acd9';
+    c.font = '22px system-ui, sans-serif';
+    c.fillText('The only way to get these cores', 26, 280 + b.cores.length * 36);
+  }
+  if (wrist.page === 'item' || wrist.page === 'look') {
+    const I = wrist.page === 'item' ? ITEMS[wrist.data.id] : COSMETICS[wrist.data.id];
+    c.fillStyle = '#ffffff';
+    c.font = 'bold 32px system-ui, sans-serif';
+    c.fillText(`${I.e ? I.e + ' ' : ''}${I.n}`, 26, 234);
+    c.font = '24px system-ui, sans-serif';
+    c.fillStyle = '#b9acd9';
+    c.fillText(I.d || (I.rift ? `Knock out ${I.rift} real players in the Rift` : 'Wear it: everyone in your game sees it'), 26, 276, W - 52);
     c.fillStyle = '#ffcd3c';
-    if (b.coins) c.fillText(`• +${b.coins} bonus coins`, 26, 262 + b.cores.length * 36);
+    c.fillText(wrist.page === 'item' ? `You have ${me.items[wrist.data.id] || 0} of ${ITEM_MAX}` : 'See yourself at the Wardrobe by the Shrine', 26, 316, W - 52);
   }
   if (wrist.page === 'book') {
     c.fillStyle = '#ffffff';
@@ -1392,15 +1544,15 @@ function drawWrist(target = wrist.canvas) {
     Object.entries(BADGES).forEach(([id, b], i) => {
       const got = save.badges.includes(id);
       c.fillStyle = got ? '#ffcd3c' : '#7a6fa0';
-      c.fillText(`${got ? '🏅' : '🔒'} ${b.n}: ${b.t}`, 26, 206 + i * 32, W - 52);
+      c.fillText(`${got ? '🏅' : '🔒'} ${b.n}: ${b.t}`, 26, 208 + i * 27, W - 52);
     });
   }
   if (wrist.page === 'tradeAsk') {
     const d = wrist.data;
     c.fillStyle = '#ffffff';
     c.font = '26px system-ui, sans-serif';
-    c.fillText(`They give you ${short(d.give)}`, 26, 300);
-    c.fillText(`You give them ${short(d.want)}`, 26, 340);
+    c.fillText(`They give you: ${thingName(d.give)}`, 26, 300);
+    c.fillText(`You give them: ${thingName(d.want)}`, 26, 340);
     wrist.buttons.forEach((b) => { b.y += 200; });
   }
   for (const b of wrist.buttons) {
@@ -1456,7 +1608,7 @@ function toggleDesktopMenu(open = !desktopMenuOpen) {
   }
 }
 
-// ============================================================ cores: equip, roll, trade, give
+// ============================================================ bundles, items, trading, gifts
 function equip(name) {
   if (!me.owned.has(name)) return;
   me.core = name;
@@ -1465,41 +1617,89 @@ function equip(name) {
   toast('Now using ' + name);
   menu(wrist.page, wrist.data);
 }
+const hasBundle = (b) => me.admin || save.bundles.includes(b.id);
+function addBundle(id) {
+  if (!save.bundles.includes(id)) save.bundles.push(id);
+  refreshCores();
+  setHandColor();
+  persist();
+  badge('FirstCore');
+  if (BUNDLES.find((b) => b.id === id).fusion) badge('FirstFusion');
+  checkCollector();
+}
+function buyBundle(b) {
+  if (hasBundle(b)) return toast('You already have this bundle');
+  if (me.coins < b.price) return toast(`Need ${b.price - me.coins} more coins`);
+  const first = !me.core;
+  me.coins -= b.price;
+  addBundle(b.id);
+  if (first) equip(b.cores[0]);
+  sfx('coin');
+  burst(headWorld(), CORES[b.cores[0]].color, 40, 5);
+  toast(`🎉 Got the ${b.name}!`, 4);
+  menu('cores');
+}
+// the Item Altar: 50 coins = a random item (1 in 16 is a cosmetic you don't have yet)
+function randomItem() {
+  const ids = Object.keys(ITEMS);
+  let pick = Math.random() * ids.reduce((s, id) => s + ITEMS[id].odds, 0);
+  for (const id of ids) { pick -= ITEMS[id].odds; if (pick <= 0) return id; }
+  return ids[0];
+}
+function gainItem(id, text) {
+  const I = ITEMS[id];
+  if ((me.items[id] || 0) >= ITEM_MAX) { me.coins += 10; persist(); toast(`Bag full of ${I.n}s: +10 coins`); return; }
+  me.items[id] = (me.items[id] || 0) + 1;
+  if ((!save.quick || !me.items[save.quick]) && id !== 'feather') save.quick = id;
+  persist();
+  sfx('coin');
+  toast(`${text || 'Got'} ${I.e} ${I.n}!`, 3);
+}
 function roll() {
   if (me.coins < ROLL_COST) return toast(`Need ${ROLL_COST} coins. Beat wisps and bosses!`);
   me.coins -= ROLL_COST;
-  let pick = Math.random() * PLAYABLE.reduce((s, n) => s + CORES[n].odds, 0);
-  let got = PLAYABLE[0];
-  for (const n of PLAYABLE) {
-    pick -= CORES[n].odds;
-    if (pick <= 0) { got = n; break; }
-  }
-  if (me.owned.has(got)) {
-    me.coins += 20;
-    toast(`${short(got)} again! +20 coins back`);
-  } else {
-    me.owned.add(got);
-    toast(`NEW CORE! ${got} (${CORES[got].rarity})`, 4);
-    sfx('coin');
-    badge('FirstCore');
-    checkCollector();
-  }
+  const looks = Object.keys(COSMETICS).filter((id) => !COSMETICS[id].rift && !ownsLook(id));
+  if (looks.length && Math.random() < 1 / 16) {
+    const id = looks[(Math.random() * looks.length) | 0];
+    save.looks.push(id);
+    sfx('rise');
+    banner(`🎩 LUCKY ROLL: ${COSMETICS[id].n.toUpperCase()}!`, '#ff6fb8', 3);
+    checkLooks();
+  } else gainItem(randomItem(), 'You rolled');
   quest('Roll');
   persist();
-  menu('cores');
+  drawWrist();
 }
-function buyBundle(b) {
-  if (b.cores.every((n) => me.owned.has(n))) return toast('You already have everything in this bundle');
-  if (me.coins < b.price) return toast(`Need ${b.price - me.coins} more coins`);
-  me.coins -= b.price;
-  me.coins += b.coins;
-  for (const n of b.cores) me.owned.add(n);
+function buyItem(id) {
+  const I = ITEMS[id];
+  if ((me.items[id] || 0) >= ITEM_MAX) return toast(`You can carry ${ITEM_MAX} of each`);
+  if (me.coins < I.price) return toast(`Need ${I.price - me.coins} more coins`);
+  me.coins -= I.price;
+  gainItem(id, 'Bought');
+  menu('item', { id });
+}
+// things you can trade: whole bundles (never a core on its own) and cosmetics from the shop
+const thingName = (x) => (x.startsWith('b:') ? (BUNDLES.find((b) => b.id === x.slice(2)) || {}).name : (COSMETICS[x.slice(2)] || {}).n) || '';
+const thingColor = (x) => (x.startsWith('b:') ? CORES[BUNDLES.find((b) => b.id === x.slice(2)).cores[0]].color : COSMETICS[x.slice(2)].color);
+const myThings = () => [...BUNDLES.filter(hasBundle).map((b) => 'b:' + b.id), ...Object.keys(COSMETICS).filter((id) => !COSMETICS[id].rift && ownsLook(id)).map((id) => 'l:' + id)];
+const hasThing = (x) => myThings().includes(x);
+function swapThing(lose, gain) {
+  const id = lose.slice(2);
+  if (lose.startsWith('b:')) save.bundles = save.bundles.filter((b) => b !== id);
+  else {
+    save.looks = save.looks.filter((l) => l !== id);
+    if (!ownsLook(id) && save.look[COSMETICS[id].slot] === id) delete save.look[COSMETICS[id].slot];
+  }
+  if (gain.startsWith('b:')) addBundle(gain.slice(2));
+  else if (!save.looks.includes(gain.slice(2))) save.looks.push(gain.slice(2));
+  refreshCores();
+  setHandColor();
+  if (!coreInfo().creature) endForms();
+  applyMyLook();
+  checkLooks();
   persist();
+  toast(`Traded! You got the ${thingName(gain)}`, 4);
   sfx('coin');
-  burst(headWorld(), CORES[b.cores[b.cores.length - 1]].color, 40, 5);
-  toast(`🎉 Got the ${b.name}!`, 4);
-  checkCollector();
-  menu('cores');
 }
 let pendingTrade = null;
 function sendTrade(to, give, want) {
@@ -1511,37 +1711,23 @@ function sendTrade(to, give, want) {
 }
 function answerTrade(ok) {
   const d = wrist.data;
-  if (ok && !me.owned.has(d.want)) { ok = false; toast(`You don't have ${short(d.want)} anymore`); }
-  if (ok) {
-    me.owned.delete(d.want);
-    me.owned.add(d.give);
-    if (!me.owned.has(me.core)) me.core = d.give;
-    setHandColor();
-    persist();
-    toast(`Traded! You got ${d.give}`, 4);
-    sfx('coin');
-  }
+  if (ok && !hasThing(d.want)) { ok = false; toast(`You don't have the ${thingName(d.want)} anymore`); }
+  if (ok) swapThing(d.want, d.give);
   net.send({ t: 'tradeReply', tid: d.tid, to: d.from, from: net.myId, ok });
   menu('home');
 }
 function onTradeReply(m) {
-  if (!pendingTrade || pendingTrade.tid !== m.tid) return;
+  if (!pendingTrade || pendingTrade.tid !== m.tid || pendingTrade.to !== m.from) return;
   const tr = pendingTrade;
   pendingTrade = null;
   if (!m.ok) return toast('They said no thanks');
-  if (!me.owned.has(tr.give)) return toast('Trade failed: core missing');
-  me.owned.delete(tr.give);
-  me.owned.add(tr.want);
-  if (!me.owned.has(me.core)) me.core = tr.want;
-  setHandColor();
-  persist();
-  toast(`Traded! You got ${tr.want}`, 4);
-  sfx('coin');
+  if (!hasThing(tr.give)) return toast('Trade failed: you no longer have it');
+  swapThing(tr.give, tr.want);
   menu('home');
 }
-function adminGive(to, core) {
-  net.send({ t: 'give', to, core, fromName: me.name });
-  toast(`Gave ${short(core)}!`);
+function adminGive(to, id) {
+  net.send({ t: 'give', to, b: id, fromName: me.name });
+  toast(`Gave the ${BUNDLES.find((b) => b.id === id).name}!`);
   menu('admin');
 }
 function adminSpawnBoss(type) {
@@ -2004,11 +2190,11 @@ const packEnemyFull = (e) => ({ id: e.id, kind: e.kind, type: e.type, color: e.c
 // players the enemies can chase (me + others)
 function targets() {
   const list = [];
-  if (now() > me.deadUntil) {
+  if (now() > me.deadUntil && !inRift) {
     const h = headWorld();
     list.push({ id: net.myId, x: h.x, y: h.y, z: h.z });
   }
-  for (const p of net.players.values()) if (p.head) list.push({ id: p.id, x: p.head.x, y: p.head.y, z: p.head.z });
+  for (const p of net.players.values()) if (p.head && p.head.z < RIFT_EDGE) list.push({ id: p.id, x: p.head.x, y: p.head.y, z: p.head.z });
   return list;
 }
 function hostUpdateEnemies(dt) {
@@ -2571,7 +2757,8 @@ function damageEnemy(id, dmg, by) {
     if (e.summoned || e.raid) setTimeout(() => { removeEnemy(id); net.send({ t: 'enemyGone', ids: [id] }); }, 3000);
   }
 }
-function hitEnemy(id, dmg) {
+function hitEnemy(id, dmg, slow) {
+  if (id.startsWith('pl:')) return hitFoe(id.slice(3), dmg, slow); // another player, in the Rift
   const e = enemies.get(id);
   if (!e || !e.alive) return;
   e.flash = 0.15;
@@ -2827,6 +3014,7 @@ function updateMusic(dt) {
     const range = e.type === 'titan' ? 80 : 42;
     if (d < range && (e.engaged || d < 25) && d < bd) { bd = d; best = e; }
   }
+  if (inRift) return music.set({ root: 73.4, rage: now() < (me.lastHurt || 0) + 8 || (me.kos || 0) >= PVP.winAt - 1 });
   music.set(best ? { root: BOSSES[best.type].root, rage: !!best.rage } : null);
 }
 
@@ -2837,15 +3025,32 @@ function hurt(n) {
   if (t < (me.ghostUntil || 0) || P === 'Ghost') n *= 0.4;
   if (t < (me.armorUntil || 0) || P === 'Armor' || P === 'Royal') n *= 0.5;
   me.lastHurt = t;
+  if (me.shieldHp > 0) {
+    const block = Math.min(me.shieldHp, n);
+    me.shieldHp -= block;
+    n -= block;
+    if (me.shieldHp <= 0) { toast('Your shield popped!'); burst(headWorld().add(new V3(0, -0.4, 0)), 0x5ac8ff, 24, 4); }
+    if (n <= 0) return buzzBoth(0.3, 40);
+  }
   me.hp -= n;
   sfx('hurt');
   buzz('left', 0.8, 120);
   buzz('right', 0.8, 120);
   $('hurt').style.boxShadow = 'inset 0 0 160px rgba(255,0,0,.75)';
   setTimeout(() => { $('hurt').style.boxShadow = 'inset 0 0 120px rgba(255,0,0,0)'; }, 250);
+  if (me.hp <= 0 && me.items.feather > 0) {
+    me.items.feather--;
+    me.hp = 60;
+    me.safeUntil = t + 2;
+    persist();
+    banner('🪶 THE PHOENIX FEATHER SAVED YOU!', '#ffcd3c', 2.5);
+    sfx('rise');
+    burst(headWorld(), 0xffa53c, 50, 6);
+  }
   if (me.hp <= 0) die();
 }
 function die() {
+  if (inRift) return riftKO();
   me.hp = me.maxHp;
   me.deadUntil = now() + 2;
   toast('Knocked out! Back to the Shrine', 3);
@@ -2888,7 +3093,7 @@ function shotMat(color) {
   return shotMats[color];
 }
 function fireShot(origin, dir, coreName, mine, dmg) {
-  const color = (CORES[coreName] || CORES['Water Core']).color;
+  const color = coreLook(coreName).color;
   const m = new THREE.Mesh(shotGeo, shotMat(color));
   m.position.copy(origin);
   m.scale.setScalar(me.scale && mine ? me.scale : 1);
@@ -2896,6 +3101,7 @@ function fireShot(origin, dir, coreName, mine, dmg) {
   shots.push({ m, v: dir.clone().normalize().multiplyScalar(30), life: 2.2, mine, dmg, core: coreName, color });
   sfx('shot');
 }
+const _shotA = new V3(), _shotP = new V3(), _shotSeg = new THREE.Line3();
 function updateShots(dt) {
   for (let i = shots.length - 1; i >= 0; i--) {
     const s = shots[i];
@@ -2907,16 +3113,32 @@ function updateShots(dt) {
         s.v.lerp(want, Math.min(1, dt * 4));
       }
     }
+    if (s.grav) s.v.y -= s.grav * dt;
+    _shotA.copy(s.m.position);
     s.m.position.addScaledVector(s.v, dt);
     let hit = false;
-    if (s.mine) {
-      for (const e of enemies.values()) {
+    const sp = s.m.position;
+    // check the whole path since the last frame, so fast shots can't skip through anyone
+    const pathDist = (c) => _shotSeg.set(_shotA, sp).closestPointToPoint(c, true, _shotP).distanceTo(c);
+    if (sp.z > RIFT_EDGE) for (let k = 1; k <= 3 && !hit; k++) if (riftBlocks(_shotP.lerpVectors(_shotA, sp, k / 3))) { hit = true; sp.copy(_shotP); } // pillars and crystals stop shots in the Rift
+    if (s.boom && !hit) { const g = groundAt(sp.x, sp.z); if (g !== null && sp.y <= g + 0.15 && sp.y > g - 2) hit = true; }
+    if (s.foe && !hit && inRift && now() > me.deadUntil) {
+      // a practice rival's shot
+      const b = headWorld().add(new V3(0, -0.45 * me.scale, 0));
+      if (pathDist(b) < 0.45 * me.scale + 0.2) {
+        hit = true;
+        if (now() > (me.safeUntil || 0)) { me.lastHitBy = { id: s.foe.id, name: s.foe.name, bot: true, t: now() }; hurt(s.foeDmg); }
+      }
+    }
+    if (s.mine && !hit) {
+      for (const e of allFoes()) {
         if (!e.alive) continue;
-        const hs = e.kind === 'boss' ? bossHitSphere(e) : e.kind === 'mob' ? mobHitSphere(e) : null;
+        const hs = e.kind === 'player' ? { c: e.mesh.position, r: 0.5 * (e.p.scale || 1) } : e.kind === 'boss' ? bossHitSphere(e) : e.kind === 'mob' ? mobHitSphere(e) : null;
         const r = hs ? hs.r : 0.9;
         const c = hs ? hs.c : e.mesh.position;
-        if (s.m.position.distanceTo(c) < r + 0.3 * s.m.scale.x) {
-          hitEnemy(e.id, s.dmg);
+        if (pathDist(c) < r + 0.3 * s.m.scale.x) {
+          if (s.boom) sp.copy(_shotP);
+          if (!s.boom) hitEnemy(e.id, s.dmg, s.slow ? 2 : 0);
           if (s.slow) e.webbed = now() + 3;
           hit = true;
           break;
@@ -2924,17 +3146,18 @@ function updateShots(dt) {
       }
     }
     if (hit || s.life <= 0 || s.m.position.y < -15) {
-      if (hit) burst(s.m.position, s.color !== undefined ? s.color : (CORES[s.core] || CORES['Water Core']).color, 8 + Math.round(s.m.scale.x * 4), 3);
+      if (s.boom && s.m.position.y > -15) explodeShot(s);
+      if (hit) burst(s.m.position, s.color !== undefined ? s.color : coreLook(s.core).color, 8 + Math.round(s.m.scale.x * 4), 3);
       scene.remove(s.m);
       shots.splice(i, 1);
     }
   }
 }
 const ready = (k, secs) => me.unlimited || now() >= me.cd[k] ? ((me.cd[k] = now() + (me.unlimited ? 0.15 : secs)), true) : false;
-const dmgMul = () => (now() < me.titanUntil ? 1.5 : 1) * (now() < me.creatureUntil ? 1.25 : 1) * (ev.k === 'night' && now() < ev.until ? 1.5 : 1);
+const dmgMul = () => (now() < (me.crystalUntil || 0) ? 1.5 : 1) * (now() < me.titanUntil ? 1.5 : 1) * (now() < me.creatureUntil ? 1.25 : 1) * (ev.k === 'night' && now() < ev.until ? 1.5 : 1);
 const speedMul = () => {
   const P = now() < me.titanUntil ? coreInfo().titan.passive : '';
-  return (me.speedy ? 3 : 1) * (P === 'Speed' || P === 'Jump' ? 1.5 : 1);
+  return (me.speedy ? 3 : 1) * (now() < (me.bootsUntil || 0) ? 1.6 : 1) * (now() < (me.slowUntil || 0) ? 0.5 : 1) * (P === 'Speed' || P === 'Jump' ? 1.5 : 1);
 };
 
 function ring(center, color, range) {
@@ -3023,7 +3246,7 @@ me.history = [];
 // enemies close to a point (bosses count from the edge of their body)
 function enemiesNear(pos, r) {
   const out = [];
-  for (const e of enemies.values()) {
+  for (const e of allFoes()) {
     if (!e.alive) continue;
     const p = e.mesh.position;
     let d = Math.hypot(p.x - pos.x, p.z - pos.z);
@@ -3032,7 +3255,7 @@ function enemiesNear(pos, r) {
   }
   return out.sort((a, b) => a.d - b.d);
 }
-function hitAll(list, dmg) { for (const { e } of list) hitEnemy(e.id, dmg); }
+function hitAll(list, dmg, slow) { for (const { e } of list) hitEnemy(e.id, dmg, slow); }
 
 // quick core shot: what a punch does while power 1 recharges
 function basicShot(origin, dir) {
@@ -3043,6 +3266,7 @@ function basicShot(origin, dir) {
 }
 function castPower(slot, origin, dir) {
   const C = coreInfo();
+  if (C.none) return false;
   const A = activePowers();
   const id = A.p[slot];
   if (!ready('p' + (slot + 1), Math.max(0.45, A.cd[slot] * 0.6))) return false;
@@ -3055,12 +3279,12 @@ function power1(origin, dir) {
   if (!castPower(0, origin, dir)) basicShot(origin, dir);
 }
 function power2(origin, dir) {
-  if (!castPower(1, origin, dir)) toast(`${powerName(activePowers().p[1])} is charging`);
+  if (!castPower(1, origin, dir)) toast(coreInfo().none ? 'Get a core bundle in the Shop for powers' : `${powerName(activePowers().p[1])} is charging`);
 }
 function power3(origin, dir) {
   const o = origin || headWorld();
   const d = dir || camera.getWorldDirection(new V3());
-  if (!castPower(2, o, d)) toast(`${powerName(activePowers().p[2])} is charging`);
+  if (!castPower(2, o, d)) toast(coreInfo().none ? 'Get a core bundle in the Shop for powers' : `${powerName(activePowers().p[2])} is charging`);
 }
 function power1Free(origin, dir, coreName, dmg) {
   fireShot(origin, dir, coreName, true, dmg);
@@ -3160,7 +3384,7 @@ function doPower(id, C, coreName, origin, dir, S, mine, feet) {
       for (let i = 0; i <= 6; i++) burst(from.clone().lerp(to, i / 6).setY(base.y + 0.8 * S), col, 5, 3);
       if (mine) {
         moveRig(flat.clone().multiplyScalar(P.dist * S));
-        const hit = [...enemies.values()].filter((e) => e.alive && segDist(e.mesh.position, from, to) < 3.5 * S + (e.kind === 'boss' ? BOSSES[e.type].h * 0.3 : 0));
+        const hit = [...allFoes()].filter((e) => e.alive && segDist(e.mesh.position, from, to) < 3.5 * S + (e.kind === 'boss' ? BOSSES[e.type].h * 0.3 : 0));
         for (const e of hit) hitEnemy(e.id, dmg);
       }
       break;
@@ -3367,6 +3591,7 @@ function powerZone(center, flat, P, S, col, dmg, mine) {
 // ---------- Titan forms and creatures (each core has its own)
 function titanSize() { return coreInfo().titan.size || 3; }
 function startTitan() {
+  if (coreInfo().none) return toast('Get a core bundle in the Shop to become a Titan');
   if (now() < me.titanUntil) { me.titanUntil = 0; return; }
   if (!ready('titan', 30)) return toast('Titan is charging');
   const T = coreInfo().titan;
@@ -3380,6 +3605,7 @@ function startTitan() {
 }
 const PASSIVE_TEXT = { Heal: 'heals you every second', Burn: 'burns enemies near you', Armor: 'half damage', Poison: 'poisons enemies near you', Shock: 'zaps the closest enemy', Ghost: 'hard to hit', Jump: 'super jumps and speed', Speed: 'super speed', Pull: 'storm hits enemies around you', Royal: 'heals, burns and armor' };
 function startCreature() {
+  if (coreInfo().none) return toast('Get a core bundle in the Shop to change form');
   if (now() < me.creatureUntil) { me.creatureUntil = 0; return; }
   if (!ready('creature', 30)) return toast('Creature form is charging');
   const C = coreInfo();
@@ -3420,18 +3646,19 @@ const QUESTS = {
   Boss: { t: 'Beat a boss', goal: 1, r: 100 },
   Creature: { t: 'Turn into a creature 3 times', goal: 3, r: 60 },
   Power3: { t: 'Use power 3 ten times', goal: 10, r: 50 },
-  Roll: { t: 'Roll at the Core Altar 3 times', goal: 3, r: 60 },
+  Roll: { t: 'Roll at the Item Altar 3 times', goal: 3, r: 60 },
   Teleport: { t: 'Travel 5 times', goal: 5, r: 40 },
   Titan: { t: 'Become a Titan twice', goal: 2, r: 60 },
   BossDamage: { t: 'Deal 500 damage to bosses', goal: 500, r: 80 },
   Raid: { t: 'Help beat the Forgotten Titan', goal: 1, r: 200 },
-  Fuse: { t: 'Make a fusion core', goal: 1, r: 75 },
+  UseItem: { t: 'Use 3 items', goal: 3, r: 50 },
+  RiftKO: { t: 'Win 3 knockouts in the Rift', goal: 3, r: 90 },
 };
 const BADGES = {
-  FirstCore: { n: 'First Core', t: 'Roll your first core' },
+  FirstCore: { n: 'First Core', t: 'Get your first bundle' },
   Titan: { n: 'Titan', t: 'Become a Titan' },
   BossSlayer: { n: 'Boss Slayer', t: 'Help beat any boss' },
-  FirstFusion: { n: 'Fusion Master', t: 'Make your first fusion core' },
+  FirstFusion: { n: 'Fusion Master', t: 'Get a Fusion bundle' },
   CreatureMaster: { n: 'Creature Master', t: 'Be 5 different creatures' },
   Explorer: { n: 'Explorer', t: 'Travel to every place' },
   RaidChampion: { n: 'Raid Champion', t: 'Help beat the Forgotten Titan' },
@@ -3439,6 +3666,8 @@ const BADGES = {
   WeekStreak: { n: '7 Day Streak', t: 'Daily chest 7 days in a row' },
   QuestHero: { n: 'Quest Hero', t: 'Finish 10 quests' },
   MasterCollector: { n: 'Master Collector', t: 'Own every core, fusions too' },
+  Stylish: { n: 'Stylish', t: 'Own 5 cosmetics' },
+  RiftChampion: { n: 'Rift Champion', t: 'Win a Rift match against a real player' },
 };
 save.badges = save.badges || [];
 save.stats = save.stats || {};
@@ -3446,7 +3675,7 @@ save.daily = save.daily || { last: '', streak: 0 };
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
 function todaysQuests() {
   const today = dayKey();
-  if (!save.quests || save.quests.day !== today) {
+  if (!save.quests || save.quests.day !== today || save.quests.list.some((q) => !QUESTS[q.id])) {
     const ids = Object.keys(QUESTS).sort(() => Math.random() - 0.5).slice(0, 3);
     save.quests = { day: today, list: ids.map((id) => ({ id, prog: 0, done: false })) };
     persist();
@@ -3492,28 +3721,11 @@ function openChest() {
   sfx('coin');
   burst(headWorld(), 0xffcd3c, 40, 4);
   if (save.daily.streak >= 7) badge('WeekStreak');
+  setTimeout(() => gainItem(randomItem(), 'Chest bonus:'), 1500);
   menu('book');
 }
 
-// ============================================================ Fusion Altar: two cores you own + 75 coins = a fusion core
-const FUSE_COST = 75;
-function fuse(name) {
-  const C = CORES[name];
-  if (me.owned.has(name)) return toast(`You already have ${short(name)}`);
-  const missing = C.fusion.filter((n) => !me.owned.has(n));
-  if (missing.length) return toast(`Need ${missing.map(short).join(' + ')} first`);
-  if (me.coins < FUSE_COST) return toast(`Need ${FUSE_COST} coins to fuse`);
-  me.coins -= FUSE_COST;
-  me.owned.add(name);
-  persist();
-  banner(`⚗ ${name.toUpperCase()} FUSED!`, '#' + new THREE.Color(C.color).getHexString(), 3);
-  sfx('rise');
-  burst(fusionOrb.position.clone(), C.color, 60, 6);
-  badge('FirstFusion');
-  quest('Fuse');
-  checkCollector();
-  menu('fusion');
-}
+// ============================================================ Bundle Stand (was the Fusion Altar): touch it to open the bundle shop
 const fusionOrb = new THREE.Group();
 {
   const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 1.0, 10), mat(0x9a8fb8));
@@ -3526,7 +3738,7 @@ const fusionOrb = new THREE.Group();
   fusionOrb.position.set(-3.2, 0, 2.2);
   scene.add(fusionOrb);
   const tag = makeTextSprite(1.6, 0.26);
-  drawTextSprite(tag, '⚗ FUSION ALTAR', '#ffcd3c', 'rgba(20,10,50,0.75)');
+  drawTextSprite(tag, '📦 CORE BUNDLES', '#ffcd3c', 'rgba(20,10,50,0.75)');
   tag.sprite.visible = true;
   tag.sprite.position.set(0, 2.3, 0);
   fusionOrb.add(tag.sprite);
@@ -3556,8 +3768,10 @@ function travelTo(place) {
   burst(h, coreInfo().color, 24, 4);
   rig.position.x += place.x - h.x;
   rig.position.z += place.z - h.z;
-  rig.position.y = 0;
+  rig.position.y = groundAt(place.x, place.z) || 0;
   me.vy = 0;
+  rig.updateMatrixWorld(true);
+  checkRift();
   sfx('rise');
   burst(headWorld(), coreInfo().color, 24, 4);
   toast(`Traveled to ${place.n}`);
@@ -3744,6 +3958,8 @@ function updateKingLook(p, t, dt) {
   if (!k) return;
   const h = p.av.head.position;
   const s = p.scale || 1;
+  k.crown.visible = !(p.look && p.look.hat); // his hat or cape shows instead of the crown or wings if he picks one
+  k.wings.visible = !(p.look && p.look.back);
   k.crown.position.set(h.x, h.y + 0.17 * s, h.z);
   k.crown.scale.setScalar(s);
   k.crown.rotation.y = t * 0.8;
@@ -3753,6 +3969,7 @@ function updateKingLook(p, t, dt) {
   k.wings.rotation.y = yaw;
   for (const w of k.wings.children) { w.position.z = 0.16; w.rotation.y = w.userData.side * (0.4 + Math.sin(t * 3) * 0.25); }
   k.trail -= dt;
+  if (p.look && p.look.trail) return;
   if (k.trail <= 0) { k.trail = 0.05; burst(p.av.body.position.clone().setY(p.av.body.position.y - 0.3 * s), rainbow(t).getHex(), 2, 1); }
 }
 // my own crown orbs (Greyson sees core orbs circling him) and rainbow sparkles
@@ -3774,7 +3991,7 @@ function updateMyKing(t, dt) {
     o.position.set(f.x + Math.cos(a) * 0.9 * S, f.y + 0.9 * S + Math.sin(t * 2 + i) * 0.1 * S, f.z + Math.sin(a) * 0.9 * S);
   });
   mySparkle -= dt;
-  if (mySparkle <= 0) { mySparkle = 0.12; burst(f.clone().setY(f.y + 0.1), rainbow(t).getHex(), 2, 1.2); }
+  if (mySparkle <= 0 && !save.look.trail) { mySparkle = 0.12; burst(f.clone().setY(f.y + 0.1), rainbow(t).getHex(), 2, 1.2); }
 }
 function kingEntrance(name) {
   banner(`👑 THE BOSS ${name ? name.toUpperCase() + ' ' : ''}HAS ARRIVED 👑`, '#ffcd3c', 4);
@@ -4701,7 +4918,7 @@ const tradeTable = new THREE.Group();
   sign.sprite.visible = true;
   sign.sprite.position.set(0, 2.4, 0);
   const sub = makeTextSprite(2.4, 0.3);
-  drawTextSprite(sub, 'Trade cores with friends here', '#ffffff', 'rgba(10,30,20,0.7)');
+  drawTextSprite(sub, 'Trade bundles and cosmetics here', '#ffffff', 'rgba(10,30,20,0.7)');
   sub.sprite.visible = true;
   sub.sprite.position.set(0, 1.95, 0);
   tradeTable.add(sign.sprite, sub.sprite);
@@ -4722,6 +4939,1085 @@ function checkTradeTable(t, body) {
   setTimeout(() => { tradeTable.children[2].material.emissiveIntensity = 1.4; }, 400);
 }
 
+// ============================================================ Cosmetics (v6): hats, face, back, suits and trails on your character
+const ownsLook = (id) => {
+  const c = COSMETICS[id];
+  return !!c && (me.admin || save.looks.includes(id) || (c.rift ? (save.stats.riftKOs || 0) >= c.rift : false));
+};
+function changedLook() {
+  persist();
+  applyMyLook();
+  me.sendThings = true;
+  menu(wrist.page, wrist.data);
+}
+function wearLook(id) {
+  const c = COSMETICS[id];
+  if (!ownsLook(id)) return;
+  if (save.look[c.slot] === id) { delete save.look[c.slot]; toast(`Took off ${c.n}`); } else { save.look[c.slot] = id; toast(`Wearing ${c.n}`); }
+  sfx('click');
+  changedLook();
+}
+function buyLook(id) {
+  const c = COSMETICS[id];
+  if (ownsLook(id)) return wearLook(id);
+  if (me.coins < c.price) return toast(`Need ${c.price - me.coins} more coins`);
+  me.coins -= c.price;
+  save.looks.push(id);
+  save.look[c.slot] = id;
+  sfx('coin');
+  burst(headWorld(), 0xff6fb8, 30, 4);
+  toast(`🎉 ${c.n} is yours, and you're wearing it!`, 4);
+  checkLooks();
+  wrist.page = 'lookSlot';
+  wrist.data = { k: c.slot };
+  changedLook();
+}
+function checkLooks() { if (save.looks.length >= 5) badge('Stylish'); }
+
+const LM = {
+  dark: mat(0x14121c, { roughness: 0.35, metalness: 0.3 }),
+  gloss: mat(0x07070c, { roughness: 0.08, metalness: 0.8 }),
+  gold: new THREE.MeshStandardMaterial({ color: 0xffc23c, roughness: 0.25, metalness: 0.9, emissive: 0x4a3000, emissiveIntensity: 0.5 }),
+  bone: mat(0xeadfc6, { roughness: 0.5 }),
+  steel: mat(0x9aa6b5, { roughness: 0.3, metalness: 0.85 }),
+  red: mat(0xd11f2e, { roughness: 0.6 }),
+  pink: mat(0xff8fb8, { roughness: 0.6 }),
+  blue: mat(0x2f58ff, { roughness: 0.6 }),
+  yellow: mat(0xffd54a, { roughness: 0.6 }),
+  purple: mat(0x3b1d80, { roughness: 0.75 }),
+  fur: mat(0x2b2230, { roughness: 0.95 }),
+  halo: glowMat(0xffe9a0),
+  cyan: glowMat(0x2ee6ff),
+  rift: glowMat(0xd13cff),
+  fire: glowMat(0xff8a1e),
+};
+// a curved horn, thick at the base and pointed at the tip
+function hornGeo(len, r, bend) {
+  const pts = [];
+  const N = 7;
+  const geos = [];
+  let x = 0, y = 0, a = 0;
+  for (let i = 0; i <= N; i++) {
+    pts.push([x, y, r * (1 - i / N) + 0.001, a]);
+    x += Math.cos(a) * len / N;
+    y += Math.sin(a) * len / N;
+    a += bend / N;
+  }
+  for (let i = 0; i < N; i++) {
+    const [x0, y0, r0] = pts[i], [x1, y1, r1b] = pts[i + 1];
+    const g = new THREE.CylinderGeometry(r1b, r0, Math.hypot(x1 - x0, y1 - y0) * 1.06, 9);
+    g.rotateZ(Math.atan2(y1 - y0, x1 - x0) - Math.PI / 2);
+    g.translate((x0 + x1) / 2, (y0 + y1) / 2, 0);
+    geos.push(g);
+  }
+  return mergeGeometries(geos);
+}
+function starShape(R, r) {
+  const s = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
+    const q = i % 2 ? r : R;
+    s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * q, Math.sin(a) * q);
+  }
+  return s;
+}
+// cape cloth: flares out at the bottom and folds in soft waves
+function capeGeo() {
+  const g = new THREE.PlaneGeometry(0.4, 0.78, 14, 12);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const k = (0.39 - p.getY(i)) / 0.78; // 0 at the shoulders, 1 at the hem
+    const x = p.getX(i) * (0.85 + k * 0.65);
+    p.setXYZ(i, x, -k * 0.78, 0.02 + k * 0.1 + Math.cos(p.getX(i) * 42) * 0.02 * k - Math.abs(x) * 0.25 * (1 - k * 0.5));
+  }
+  g.computeVertexNormals();
+  return g;
+}
+function capeTex(a, b, stars) {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 256;
+  const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, a); g.addColorStop(1, b);
+  x.fillStyle = g;
+  x.fillRect(0, 0, 128, 256);
+  for (let i = 0; i < stars; i++) {
+    x.fillStyle = ['#ffffff', '#ffe9a0', '#9fefff', '#ff9df0'][i % 4];
+    x.globalAlpha = rand(0.4, 1);
+    x.beginPath(); x.arc(rand(0, 128), rand(0, 256), rand(0.6, 2.2), 0, 7); x.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const capeMats = {};
+function capeMat(id) {
+  if (capeMats[id]) return capeMats[id];
+  const o = { side: THREE.DoubleSide, roughness: 0.75 };
+  if (id === 'cape') o.color = 0xc01a28;
+  if (id === 'starcape') { o.map = capeTex('#12104a', '#6a1fa0', 120); o.emissiveMap = o.map; o.emissive = new THREE.Color(0xffffff); o.emissiveIntensity = 0.35; }
+  if (id === 'riftcape') { o.map = capeTex('#14031f', '#ff2fd0', 50); o.emissiveMap = o.map; o.emissive = new THREE.Color(0xffffff); o.emissiveIntensity = 0.9; }
+  return (capeMats[id] = new THREE.MeshStandardMaterial(o));
+}
+// head = center of a 0.14 m helmet, facing -Z. back pieces hang from the shoulders, +Z is behind you.
+const LOOK_MAKERS = {
+  partyhat(g) {
+    [LM.red, LM.yellow, LM.blue, LM.red, LM.yellow].forEach((m, i) => part(g, new THREE.CylinderGeometry(0.078 * (1 - (i + 1) / 5) + 0.001, 0.078 * (1 - i / 5), 0.042, 16), m, [0, 0.14 + i * 0.041, 0]));
+    part(g, MG.sph, LM.halo, [0, 0.345, 0], [0.022, 0.022, 0.022]);
+  },
+  tophat(g) {
+    part(g, new THREE.CylinderGeometry(0.19, 0.19, 0.012, 28), LM.dark, [0, 0.105, 0]);
+    part(g, new THREE.CylinderGeometry(0.122, 0.108, 0.19, 24), LM.dark, [0, 0.2, 0]);
+    part(g, new THREE.CylinderGeometry(0.112, 0.111, 0.032, 24), LM.red, [0, 0.128, 0]);
+  },
+  wizard(g) {
+    part(g, new THREE.CylinderGeometry(0.21, 0.225, 0.012, 28), LM.purple, [0, 0.1, 0], [1, 1, 1], [0.05, 0, 0]);
+    part(g, new THREE.CylinderGeometry(0.075, 0.122, 0.15, 18), LM.purple, [0, 0.175, 0]);
+    part(g, new THREE.CylinderGeometry(0.038, 0.075, 0.12, 14), LM.purple, [0, 0.3, 0.014], [1, 1, 1], [0.24, 0, 0]);
+    part(g, new THREE.ConeGeometry(0.039, 0.12, 12), LM.purple, [0, 0.4, 0.062], [1, 1, 1], [0.75, 0, 0]);
+    part(g, new THREE.CylinderGeometry(0.117, 0.124, 0.026, 20), LM.gold, [0, 0.118, 0]);
+    for (let i = 0; i < 5; i++) { const a = i * 1.257; part(g, new THREE.ShapeGeometry(starShape(0.024, 0.01)), LM.halo, [Math.sin(a) * 0.108, 0.17 + (i % 2) * 0.035, -Math.cos(a) * 0.108], [1, 1, 1], [0, Math.PI - a, 0]); }
+  },
+  viking(g) {
+    part(g, new THREE.SphereGeometry(0.152, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2), LM.steel, [0, 0.015, 0]);
+    part(g, new THREE.TorusGeometry(0.151, 0.013, 8, 30), LM.gold, [0, 0.02, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);
+    part(g, new THREE.TorusGeometry(0.153, 0.009, 6, 20, Math.PI), LM.gold, [0, 0.018, 0], [1, 1, 1], [0, Math.PI / 2, 0]);
+    const h = hornGeo(0.22, 0.034, 1.7);
+    part(g, h, LM.bone, [0.135, 0.06, 0]);
+    part(g, h, LM.bone, [-0.135, 0.06, 0], [1, 1, 1], [0, Math.PI, 0]);
+  },
+  catears(g) {
+    for (const s of [-1, 1]) {
+      part(g, new THREE.ConeGeometry(0.052, 0.1, 4), LM.fur, [s * 0.078, 0.158, 0], [1, 1, 0.55], [0, 0, -s * 0.28]);
+      part(g, new THREE.ConeGeometry(0.032, 0.066, 4), LM.pink, [s * 0.077, 0.152, -0.014], [1, 1, 0.45], [0, 0, -s * 0.28]);
+    }
+  },
+  headphones(g) {
+    part(g, new THREE.TorusGeometry(0.16, 0.013, 8, 24, Math.PI), LM.dark, [0, 0.01, 0]);
+    for (const s of [-1, 1]) {
+      part(g, new THREE.CylinderGeometry(0.052, 0.052, 0.036, 18), LM.dark, [s * 0.155, 0, 0], [1, 1, 1], [0, 0, Math.PI / 2]);
+      part(g, new THREE.TorusGeometry(0.036, 0.006, 6, 20), LM.cyan, [s * 0.175, 0, 0], [1, 1, 1], [0, Math.PI / 2, 0]);
+    }
+  },
+  halo(g) { part(g, new THREE.TorusGeometry(0.115, 0.013, 10, 36), LM.halo, [0, 0.235, 0.02], [1, 1, 1], [Math.PI / 2 - 0.14, 0, 0]); },
+  rifthorns(g) {
+    const h = hornGeo(0.3, 0.033, 1.35);
+    for (const s of [-1, 1]) part(g, h, LM.dark, [s * 0.085, 0.1, -0.02], [1, 1, 1], [0, s > 0 ? -0.35 : Math.PI + 0.35, 0]);
+    for (const s of [-1, 1]) part(g, hornGeo(0.17, 0.016, 0.8), LM.rift, [s * 0.1, 0.085, -0.045], [1, 1, 1], [0, s > 0 ? -0.1 : Math.PI + 0.1, 0.1 * s]);
+  },
+  shades(g) {
+    for (const s of [-1, 1]) {
+      part(g, MG.box, LM.gloss, [s * 0.05, 0.022, -0.158], [0.082, 0.056, 0.014], [0, -s * 0.12, 0]);
+      part(g, MG.box, LM.dark, [s * 0.128, 0.04, -0.08], [0.01, 0.014, 0.15], [0, s * 0.2, 0]);
+    }
+    part(g, MG.box, LM.dark, [0, 0.042, -0.162], [0.2, 0.014, 0.012]);
+  },
+  ninja(g) {
+    part(g, new THREE.SphereGeometry(0.139, 22, 12, 0, Math.PI * 2, Math.PI * 0.52, Math.PI * 0.48), LM.dark, [0, 0.004, 0]);
+    part(g, new THREE.CylinderGeometry(0.148, 0.148, 0.03, 26, 1, true), LM.red, [0, 0.078, 0]);
+    part(g, MG.box, LM.red, [0.03, 0.05, 0.19], [0.026, 0.012, 0.13], [-0.5, 0.2, 0]);
+    part(g, MG.box, LM.red, [-0.02, 0.04, 0.19], [0.026, 0.012, 0.12], [-0.8, -0.2, 0]);
+  },
+  starglass(g) {
+    const sg = new THREE.ExtrudeGeometry(starShape(0.056, 0.027), { depth: 0.01, bevelEnabled: false });
+    for (const s of [-1, 1]) {
+      part(g, sg, LM.gold, [s * 0.056, 0.022, -0.17]);
+      part(g, MG.box, LM.gold, [s * 0.126, 0.026, -0.08], [0.008, 0.01, 0.16], [0, s * 0.2, 0]);
+    }
+    part(g, MG.box, LM.gold, [0, 0.026, -0.164], [0.04, 0.01, 0.01]);
+  },
+  cape(g, id = 'cape') {
+    const cl = part(g, capeGeo(), capeMat(id), [0, 0.17, 0.16]);
+    cl.userData.cloth = true;
+    for (const s of [-1, 1]) part(g, MG.sph, id === 'riftcape' ? LM.rift : LM.gold, [s * 0.13, 0.17, 0.12], [0.022, 0.022, 0.022]);
+  },
+  starcape(g) { LOOK_MAKERS.cape(g, 'starcape'); },
+  riftcape(g) { LOOK_MAKERS.cape(g, 'riftcape'); },
+  jetpack(g) {
+    part(g, MG.box, LM.dark, [0, 0.02, 0.17], [0.15, 0.22, 0.06]);
+    for (const s of [-1, 1]) {
+      part(g, new THREE.CapsuleGeometry(0.052, 0.2, 5, 14), LM.steel, [s * 0.085, 0.02, 0.225]);
+      part(g, new THREE.CylinderGeometry(0.053, 0.053, 0.026, 16), LM.red, [s * 0.085, 0.07, 0.225]);
+      part(g, new THREE.CylinderGeometry(0.026, 0.046, 0.06, 14), LM.dark, [s * 0.085, -0.15, 0.225]);
+      part(g, new THREE.ConeGeometry(0.034, 0.17, 12), LM.fire, [s * 0.085, -0.25, 0.225], [1, 1, 1], [Math.PI, 0, 0]).userData.flame = true;
+    }
+  },
+  batwings(g) {
+    const m = LOOK_MAKERS.wingMat || (LOOK_MAKERS.wingMat = new THREE.MeshStandardMaterial({ color: 0x571526, roughness: 0.6, side: THREE.DoubleSide, emissive: 0x2a0510, emissiveIntensity: 0.7 }));
+    for (const s of [-1, 1]) {
+      const w = piv(g, s * 0.06, 0.1, 0.17);
+      w.userData.wing = s;
+      part(w, membraneGeo([[0, 0, 0], [s * 0.3, 0.3, 0.02], [s * 0.66, 0.2, 0.08], [s * 0.56, 0.02, 0.07], [s * 0.45, -0.02, 0.05], [s * 0.36, -0.17, 0.05], [s * 0.24, -0.14, 0.03], [s * 0.1, -0.24, 0.02]]), m);
+      for (const [x, y, z] of [[0.3, 0.3, 0.02], [0.66, 0.2, 0.08], [0.45, -0.02, 0.05], [0.24, -0.14, 0.03]]) {
+        const from = x > 0.6 ? new V3(s * 0.3, 0.3, 0.02) : new V3();
+        const to = new V3(s * x, y, z);
+        const b = part(w, new THREE.CylinderGeometry(0.006, 0.012, 1, 6).translate(0, 0.5, 0), LM.dark);
+        placeLimb(b, from, to);
+      }
+    }
+  },
+};
+// put a player's look on their body (called when it changes)
+function applyAvatarLook(p) {
+  const av = p.av;
+  const L = p.look || {};
+  const key = JSON.stringify(L);
+  if (!av || av.lookKey === key) return;
+  av.lookKey = key;
+  for (const k of ['hat', 'face', 'back']) {
+    if (av.cos[k]) { av.cos[k].parent.remove(av.cos[k]); av.cos[k].traverse((o) => { if (o.isMesh && !Object.values(MG).includes(o.geometry)) o.geometry.dispose(); }); av.cos[k] = null; }
+    const id = L[k];
+    if (!id || !COSMETICS[id] || COSMETICS[id].slot !== k || !LOOK_MAKERS[id]) continue;
+    const g = new THREE.Group();
+    LOOK_MAKERS[id](g);
+    if (k !== 'back') bake(g);
+    (k === 'back' ? av.body : av.head).add(g);
+    av.cos[k] = g;
+  }
+  av.visor.visible = !['shades', 'starglass'].includes(L.face);
+  const c = COSMETICS[L.suit];
+  av.suit.color.set(c && c.slot === 'suit' ? c.color : SUIT_COLOR);
+  av.suit.metalness = c && c.slot === 'suit' ? c.metal : 0.05;
+  av.suit.roughness = c && c.metal > 0.5 ? 0.28 : 0.72;
+}
+// capes sway, wings beat, jets flare
+function animateLook(p, t, dt) {
+  const b = p.av.cos.back;
+  if (b) {
+    const sp = Math.hypot(p.av.st.vel.x, p.av.st.vel.z);
+    const lift = Math.min(1, sp / 5) * 0.75 + p.av.st.air * 0.5;
+    b.userData.k = (b.userData.k || 0) + (lift - (b.userData.k || 0)) * Math.min(1, dt * 5);
+    for (const o of b.children) {
+      if (o.userData.cloth) o.rotation.set(-0.06 - b.userData.k - Math.sin(t * 2.2) * 0.04 - Math.sin(t * 9) * 0.04 * b.userData.k, 0, Math.sin(t * 1.4) * 0.04);
+      if (o.userData.flame) o.scale.y = 0.5 + p.av.st.air * 0.9 + Math.sin(t * 40 + o.position.x * 50) * 0.12;
+      if (o.userData.wing) o.rotation.y = -o.userData.wing * (0.35 + Math.sin(t * (p.av.st.air > 0.4 ? 9 : 2.2)) * (p.av.st.air > 0.4 ? 0.5 : 0.2));
+    }
+  }
+  const tr = COSMETICS[(p.look || {}).trail];
+  if (tr && tr.colors && t > (p.trailAt || 0) && (Math.hypot(p.av.st.vel.x, p.av.st.vel.z) > 0.6 || p.model)) {
+    p.trailAt = t + (p.model ? 0.22 : 0.09);
+    const f = p.av.hips.position;
+    burst(new V3(f.x + rand(-0.2, 0.2), f.y - rand(0.2, 0.6), f.z + rand(-0.2, 0.2)), tr.colors[(Math.random() * tr.colors.length) | 0], 2, 0.9);
+  }
+}
+let myTrailAt = 0;
+const myTrailPos = new V3();
+function updateMyTrail(t) {
+  const tr = COSMETICS[save.look.trail];
+  if (!tr || t < myTrailAt) return;
+  myTrailAt = t + 0.1;
+  const f = feetWorld();
+  if (f.distanceTo(myTrailPos) > 0.08) burst(f.clone().setY(f.y + 0.15), tr.colors[(Math.random() * tr.colors.length) | 0], 2, 0.9);
+  myTrailPos.copy(f);
+}
+// your own arms wear the suit too, and the Wardrobe model shows the whole look
+function applyMyLook() {
+  const c = COSMETICS[save.look.suit];
+  suitMat.color.set(c ? c.color : SUIT_COLOR);
+  suitMat.metalness = c ? c.metal : 0.05;
+  suitMat.roughness = c && c.metal > 0.5 ? 0.28 : 0.72;
+  if (model) { model.look = { ...save.look }; applyAvatarLook(model); }
+}
+// ---------- the Wardrobe at the Shrine: a model of you wearing your look. Walk up to it to change.
+const WARDROBE = { x: -5.9, z: 3.4 };
+let model = null;
+{
+  const g = new THREE.Group();
+  part(g, new THREE.CylinderGeometry(0.75, 0.85, 0.1, 32), mat(0x2c1d5c, { metalness: 0.4, roughness: 0.4 }), [0, 0.05, 0]);
+  part(g, new THREE.TorusGeometry(0.76, 0.025, 8, 48), glowMat(0xff6fb8), [0, 0.1, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);
+  const back = part(g, new THREE.TorusGeometry(1.15, 0.05, 8, 40, Math.PI), glowMat(0xaa78ff), [0, 1.35, 0.55]);
+  back.scale.y = 0.95;
+  for (const s of [-1, 1]) part(g, new THREE.CylinderGeometry(0.05, 0.07, 1.35, 10), mat(0xe8e2d0), [s * 1.15, 0.67, 0.55]);
+  const sign = makeTextSprite(1.8, 0.34);
+  drawTextSprite(sign, '🎩 WARDROBE', '#ff9dd0', 'rgba(40,10,50,0.8)');
+  sign.sprite.visible = true;
+  sign.sprite.position.set(0, 2.85, 0.4);
+  g.add(sign.sprite);
+  g.position.set(WARDROBE.x, 0, WARDROBE.z);
+  g.rotation.y = Math.atan2(-WARDROBE.x, -WARDROBE.z) + Math.PI; // faces the middle of the Shrine
+  scene.add(g);
+}
+function updateModel(t) {
+  const near = Math.hypot(headWorld().x - WARDROBE.x, headWorld().z - WARDROBE.z);
+  if (!model) {
+    if (near > 30) return;
+    model = { id: 'model', name: 'YOUR LOOK', core: me.core, model: true, scale: 1, muted: false };
+    makeAvatar(model);
+    applyMyLook();
+    if (me.admin) { addKingLook(model); drawTextSprite(model.av.tag, 'YOUR LOOK', '#ffffff', 'rgba(20,10,50,0.7)'); }
+  }
+  model.av.g.visible = near < 30;
+  if (!model.av.g.visible) return;
+  if (model.core !== me.core) { model.core = me.core; model.av.visor.material.color.set(coreInfo().color); model.av.visor.material.emissive.set(coreInfo().color); }
+  const yaw = Math.atan2(WARDROBE.x, WARDROBE.z) + Math.sin(t * 0.45) * 2.6; // turns side to side so you see the back too
+  const q = new THREE.Quaternion().setFromAxisAngle(_Y, yaw);
+  model.head = new V3(WARDROBE.x, 1.66 + Math.sin(t * 1.6) * 0.006, WARDROBE.z);
+  model.headQ = q;
+  model.rxT = t;
+  for (const [side, s] of [['l', -1], ['r', 1]]) {
+    model[side] = new V3(s * 0.27, -0.72, -0.06).applyQuaternion(q).add(model.head);
+    model[side + 'q'] = fistQuat(yaw);
+  }
+}
+function fistQuat(yaw) {
+  const f = new V3(0, 0, -1).applyAxisAngle(_Y, yaw);
+  const X = new V3(0, 1, 0).cross(f).negate();
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, f.clone().negate(), new V3(0, -1, 0)));
+}
+
+// ============================================================ Items (v6): potions, shields, boots, bombs...
+// Wrist > ITEMS, or your belt item: right hand down at your hip + squeeze the grip (VR), Q on a computer.
+function useItem(id) {
+  if (!id) return toast('Put an item on your belt first (wrist > Items)');
+  const I = ITEMS[id];
+  if (!(me.items[id] > 0)) return toast(`Out of ${I.n}s`);
+  const t = now();
+  if (t < me.deadUntil || t < (me.itemAt || 0)) return;
+  if (id === 'feather') return toast('The feather works by itself when you get knocked out');
+  if (id === 'potion') {
+    if (me.hp >= me.maxHp) return toast('Your health is already full');
+    me.hp = Math.min(me.maxHp, me.hp + 60);
+    burst(headWorld().add(new V3(0, -0.5, 0)), 0x4cff7a, 24, 2.5);
+  } else if (id === 'shield') me.shieldHp = 60;
+  else if (id === 'boots') me.bootsUntil = t + 20;
+  else if (id === 'spring') me.springUntil = t + 20;
+  else if (id === 'crystal') me.crystalUntil = t + 20;
+  else throwItem(id);
+  me.itemAt = t + 0.6;
+  me.items[id]--;
+  quest('UseItem');
+  persist();
+  sfx(id === 'bomb' || id === 'ice' ? 'shot' : 'power');
+  toast(`${I.e} ${I.n}! ${me.items[id]} left`, 2);
+  if (wrist.page === 'item' || wrist.page === 'items') menu(wrist.page, wrist.data);
+}
+const THROW = { bomb: { r: 5, dmg: 55, color: 0xff5a1e }, ice: { r: 5.5, dmg: 25, color: 0x9fefff, slow: 4 } };
+function throwItem(id) {
+  const d = camera.getWorldDirection(new V3());
+  d.y += 0.28;
+  d.normalize();
+  const o = (hands.right ? hands.right.grip.getWorldPosition(new V3()) : headWorld().add(new V3(0, -0.25, 0))).addScaledVector(d, 0.3);
+  launchThrow(id, o, d, me.scale, true);
+  net.send({ t: 'ifx', k: id, o: arr3(o), d: arr3(d), s: +me.scale.toFixed(2) });
+}
+function launchThrow(id, o, d, S, mine) {
+  const T = THROW[id];
+  spawnShot(o, d, { color: T.color, size: 1.1 * S, speed: 17 * Math.sqrt(S), mine, dmg: 0 });
+  Object.assign(shots[shots.length - 1], { grav: 14, life: 4, boom: { ...T, r: T.r * Math.sqrt(S) } });
+}
+function explodeShot(s) {
+  const at = s.m.position.clone();
+  ring(at.clone().setY(at.y - 0.3), s.boom.color, s.boom.r);
+  burst(at, s.boom.color, 40, 8);
+  skyFlash(at.clone().setY(at.y - 2), s.boom.color);
+  sfx('boom');
+  if (s.mine) hitAll(enemiesNear(at, s.boom.r), Math.round(s.boom.dmg * dmgMul()), s.boom.slow);
+}
+
+// ============================================================ The Rift Realm (v6): walk through the portal at the Shrine to a
+// broken arena in another dimension where players can fight each other. Knocked out = you pop back up in the arena.
+const PVP = {
+  winAt: 5,       // knockouts to win a match
+  mult: 0.5,      // powers do this much of their normal damage to players (players have 100 health)
+  maxHit: 40,     // the most one hit can take
+  maxPerSec: 80,  // the most one player can take from another in a second (keeps it fair)
+  koCoins: 40, botCoins: 10, winCoins: 150, botWinCoins: 40,
+  safe: 4,        // seconds you can't be hurt after you arrive or pop back up (attacking ends it)
+  padSecs: 20,    // item pads refill
+};
+const RIFT = { x: 0, z: 900, r: 34 };
+const RIFT_ISLETS = [0, 1, 2, 3].map((i) => ({ x: RIFT.x + Math.cos(i * Math.PI / 2) * 43, z: RIFT.z + Math.sin(i * Math.PI / 2) * 43, r: 5.6 }));
+const RIFT_JUMPS = [0, 1, 2, 3].map((i) => ({ x: RIFT.x + Math.cos(i * Math.PI / 2) * 30.5, z: RIFT.z + Math.sin(i * Math.PI / 2) * 30.5 }));
+const RIFT_COVER = [];
+for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2 + 0.52; RIFT_COVER.push({ x: RIFT.x + Math.cos(a) * 17, z: RIFT.z + Math.sin(a) * 17, r: 1.35, h: [5.4, 3.2, 7, 4.2, 6, 2.6][i], kind: 'pillar' }); }
+for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + 0.39; RIFT_COVER.push({ x: RIFT.x + Math.cos(a) * 25.5, z: RIFT.z + Math.sin(a) * 25.5, r: 1.2, h: 3 + (i % 3) * 0.8, kind: 'crystal' }); }
+const PAD_KINDS = ['potion', 'bomb', 'shield', 'ice', 'boots', 'crystal', 'spring', 'bomb'];
+const riftPads = [{ x: RIFT.x, z: RIFT.z, rare: true }, ...[0, 1, 2, 3].map((i) => { const a = i * Math.PI / 2 + Math.PI / 4; return { x: RIFT.x + Math.cos(a) * 20.5, z: RIFT.z + Math.sin(a) * 20.5 }; }), ...RIFT_ISLETS.map((p) => ({ x: p.x, z: p.z, rare: true }))];
+riftPads.forEach((p) => { p.c = 0; p.readyAt = 0; });
+const padKind = (i) => (riftPads[i].rare ? ['crystal', 'shield', 'feather', 'crystal', 'shield'][(i + riftPads[i].c) % 5] : PAD_KINDS[(i * 3 + riftPads[i].c) % PAD_KINDS.length]);
+// the ground: flat ring with a smooth hill in the middle, plus four islets across the gap
+function riftHill(d) { const k = clamp((14 - d) / 9.5, 0, 1); return 2.3 * k * k * (3 - 2 * k); }
+function riftGround(x, z) {
+  const d = Math.hypot(x - RIFT.x, z - RIFT.z);
+  if (d <= RIFT.r) return riftHill(d);
+  for (const i of RIFT_ISLETS) if (Math.hypot(x - i.x, z - i.z) <= i.r) return 0;
+  return null;
+}
+const riftRoot = new THREE.Group();
+scene.add(riftRoot);
+const riftSpin = [];
+const riftPadMeshes = [];
+const swirlMats = [];
+// a portal: stone arch, glowing runes, swirling middle
+function makePortal(label, c1, c2) {
+  const g = new THREE.Group();
+  const stone = mat(0x4a4358, { flatShading: true, roughness: 0.9 });
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2;
+    part(g, new THREE.BoxGeometry(0.62, 0.5, 0.62), stone, [Math.cos(a) * 1.72, 1.85 + Math.sin(a) * 1.72, 0], [rand(0.9, 1.15), rand(0.9, 1.1), rand(0.9, 1.15)], [0, 0, a + Math.PI / 2]);
+  }
+  part(g, new THREE.CylinderGeometry(1.9, 2.2, 0.16, 28), stone, [0, 0.08, 0], [1, 1, 0.7]);
+  bake(g);
+  const rune = glowMatCached(c1);
+  const runes = new THREE.Group();
+  g.add(runes);
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2 + 0.17; part(runes, new THREE.BoxGeometry(0.1, 0.24, 0.7), rune, [Math.cos(a) * 1.72, 1.85 + Math.sin(a) * 1.72, 0], [1, 1, 1], [0, 0, a]); }
+  bake(runes);
+  const m = new THREE.ShaderMaterial({
+    transparent: true, side: THREE.DoubleSide, depthWrite: false,
+    uniforms: { time: { value: 0 }, c1: { value: new THREE.Color(c1) }, c2: { value: new THREE.Color(c2) } },
+    vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float time; uniform vec3 c1; uniform vec3 c2; varying vec2 vP; ${SHADER_NOISE}
+      void main(){
+        float r = length(vP) / 1.48; float a = atan(vP.y, vP.x);
+        float tw = a + (1.0 - r) * 5.0 - time * 1.3;
+        float arms = 0.5 + 0.5 * sin(tw * 3.0 + vno(vP * 2.5 + time * 0.4) * 4.0);
+        float n = vno(vec2(cos(tw), sin(tw)) * 2.0 + r * 5.0 - time * 0.7);
+        vec3 col = mix(c2 * 0.35, c1, arms * 0.7 + n * 0.35);
+        col += vec3(1.0, 0.85, 1.0) * pow(max(0.0, 1.0 - r * 1.15), 3.0) * 1.6;
+        col += c1 * smoothstep(0.82, 1.0, r) * 1.2;
+        gl_FragColor = vec4(col, smoothstep(1.02, 0.95, r) * (0.86 + 0.14 * arms));
+        #include <colorspace_fragment>
+      }`,
+  });
+  swirlMats.push(m);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.5, 48), m);
+  disc.position.y = 1.85;
+  g.add(disc);
+  const sign = makeTextSprite(3.2, 0.56);
+  drawTextSprite(sign, label, '#ffffff', 'rgba(60,5,70,0.85)');
+  sign.sprite.visible = true;
+  sign.sprite.position.y = 4.25;
+  g.add(sign.sprite);
+  return g;
+}
+const PORTAL = { x: 7.2, z: 6.6 };
+const riftPortal = makePortal('⚔ RIFT REALM · PvP ⚔', 0xff3df0, 0x5a1fff);
+riftPortal.position.set(PORTAL.x, 0, PORTAL.z);
+riftPortal.rotation.y = Math.atan2(-PORTAL.x, -PORTAL.z);
+scene.add(riftPortal);
+const RIFT_EXITS = [Math.PI / 4 + 0.2, Math.PI * 1.25 + 0.2].map((a) => ({ x: RIFT.x + Math.cos(a) * 31, z: RIFT.z + Math.sin(a) * 31 }));
+{
+  // arena floor: big stone slabs, cracks and glowing rune circles, painted in code
+  const N = 1024;
+  const mk = () => { const c = document.createElement('canvas'); c.width = c.height = N; return c; };
+  const a = mk(), b = mk();
+  b.width = b.height = N * 2;
+  const x = a.getContext('2d'), e = b.getContext('2d');
+  e.scale(2, 2);
+  const C = N / 2, U = C / RIFT.r; // pixels per meter
+  x.fillStyle = '#2d2838';
+  x.fillRect(0, 0, N, N);
+  e.fillStyle = '#000';
+  e.fillRect(0, 0, N, N);
+  const rings = [0, 3, 6.5, 10.5, 14.5, 18.5, 22.5, 26.5, 30.5, 34];
+  for (let i = 0; i < rings.length - 1; i++) {
+    const n = Math.max(6, Math.round(rings[i + 1] * 1.35));
+    for (let k = 0; k < n; k++) {
+      const a0 = ((k + (i % 2) * 0.5) / n) * Math.PI * 2, a1 = a0 + (Math.PI * 2) / n;
+      const l = 24 + Math.random() * 13;
+      x.beginPath();
+      x.arc(C, C, rings[i] * U + 1.5, a0 + 0.008, a1 - 0.008);
+      x.arc(C, C, rings[i + 1] * U - 1.5, a1 - 0.005, a0 + 0.005, true);
+      x.closePath();
+      x.fillStyle = `hsl(${262 + Math.random() * 22},${13 + Math.random() * 8}%,${l}%)`;
+      x.fill();
+    }
+  }
+  for (let i = 0; i < 9000; i++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.10)' : 'rgba(255,240,255,0.05)'; const s = rand(1, 5); x.fillRect(rand(0, N), rand(0, N), s, s); }
+  const glowLine = (w, col, draw) => { for (const [cx, k, al] of [[e, 1, 1], [e, 3.4, 0.22]]) { cx.save(); cx.globalAlpha = al; cx.strokeStyle = col; cx.lineWidth = w * k; cx.lineCap = 'round'; cx.beginPath(); draw(cx); cx.stroke(); cx.restore(); } };
+  for (let i = 0; i < 16; i++) {
+    let px = C + rand(-1, 1) * C * 0.75, py = C + rand(-1, 1) * C * 0.75, an = rand(0, 6.28);
+    const pts = [[px, py]];
+    for (let k = 0; k < 9; k++) { an += rand(-0.8, 0.8); px += Math.cos(an) * rand(8, 22); py += Math.sin(an) * rand(8, 22); pts.push([px, py]); }
+    glowLine(1.6, i % 3 ? '#b02fff' : '#ff3d9a', (c) => pts.forEach((p, k) => c[k ? 'lineTo' : 'moveTo'](p[0], p[1])));
+  }
+  for (const [r, w, col] of [[14.9, 3, '#ff3df0'], [15.7, 1.4, '#ff3df0'], [23, 2, '#2ee6ff'], [32.6, 4, '#8a3dff'], [4.2, 2.4, '#ffcd3c']]) glowLine(w, col, (c) => c.arc(C, C, r * U, 0, 7));
+  for (let s = 0; s < 2; s++) glowLine(1.8, '#ff3df0', (c) => { for (let k = 0; k <= 3; k++) { const q = (k / 3) * Math.PI * 2 + s * Math.PI; c[k ? 'lineTo' : 'moveTo'](C + Math.cos(q) * 14.9 * U, C + Math.sin(q) * 14.9 * U); } });
+  for (let k = 0; k < 36; k++) {
+    const q = (k / 36) * Math.PI * 2;
+    const seed = Array.from({ length: 5 }, () => [rand(-5, 5), rand(-8, 8)]);
+    glowLine(1.5, '#ffa8f6', (c) => { c.save(); c.translate(C + Math.cos(q) * 19.4 * U, C + Math.sin(q) * 19.4 * U); c.rotate(q + Math.PI / 2); seed.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](p[0], p[1])); c.restore(); });
+  }
+  const tx = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+  const floorMat = new THREE.MeshStandardMaterial({ map: tx(a), emissiveMap: tx(b), emissive: 0xffffff, emissiveIntensity: 1.15, roughness: 0.82, metalness: 0.12 });
+  const fg = new THREE.RingGeometry(0.01, RIFT.r, 96, 48);
+  fg.rotateX(-Math.PI / 2);
+  const fp = fg.attributes.position;
+  for (let i = 0; i < fp.count; i++) fp.setY(i, riftHill(Math.hypot(fp.getX(i), fp.getZ(i))));
+  fg.computeVertexNormals();
+  const floor = new THREE.Mesh(fg, floorMat);
+  floor.position.set(RIFT.x, 0, RIFT.z);
+  riftRoot.add(floor);
+  // the torn rock underneath the arena and the islets
+  const rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
+  const under = (r, h, seg) => {
+    const g = new THREE.CylinderGeometry(r, r * 0.08, h, seg, 12);
+    const p = g.attributes.position;
+    const col = [];
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i), k = (h / 2 - y) / h, an = Math.atan2(p.getZ(i), p.getX(i)), l = Math.hypot(p.getX(i), p.getZ(i));
+      if (k > 0.02 && l > 0.01) { const f = 1 + (nz(Math.cos(an) * 3 + 7 + r, Math.sin(an) * 3 + k * 5) - 0.5) * 0.7; p.setX(i, p.getX(i) * f); p.setZ(i, p.getZ(i) * f); p.setY(i, y + (nz(an * 7 + r, k * 4) - 0.5) * h * 0.1); }
+      const q = new THREE.Color(0x3a3048).lerp(new THREE.Color(0x8a1f9a), Math.max(0, k - 0.45) * 0.9).offsetHSL(0, 0, (nz(an * 5, k * 9) - 0.5) * 0.12);
+      col.push(q.r, q.g, q.b);
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    return new THREE.Mesh(g, rockMat);
+  };
+  const u = under(RIFT.r, 26, 56);
+  u.position.set(RIFT.x, -13.05, RIFT.z);
+  riftRoot.add(u);
+  const slab = mat(0x453c58, { roughness: 0.85 });
+  const edge = glowMat(0x2ee6ff);
+  for (const i of RIFT_ISLETS) {
+    const m = under(i.r, 9, 22);
+    m.position.set(i.x, -4.55, i.z);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(i.r, i.r, 0.08, 32), slab);
+    top.position.set(i.x, -0.04, i.z);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(i.r - 0.15, 0.05, 6, 48), edge);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.set(i.x, 0.03, i.z);
+    riftRoot.add(m, top, rim);
+  }
+  const still = new THREE.Group();
+  // cover: broken pillars and big crystals you can hide behind
+  const stone = mat(0x6b6180, { roughness: 0.85, flatShading: true });
+  const stones = new THREE.Group();
+  const crystals = new THREE.Group();
+  const crysMat = new THREE.MeshStandardMaterial({ color: 0x7a2bd6, emissive: 0x8a20ff, emissiveIntensity: 0.75, roughness: 0.12, metalness: 0.2, flatShading: true });
+  const crysMat2 = new THREE.MeshStandardMaterial({ color: 0x1aa0c8, emissive: 0x0f8fd0, emissiveIntensity: 0.7, roughness: 0.12, metalness: 0.2, flatShading: true });
+  for (const [ci, c] of RIFT_COVER.entries()) {
+    c.y = riftGround(c.x, c.z) || 0;
+    if (c.kind === 'pillar') {
+      part(stones, new THREE.CylinderGeometry(1.7, 1.85, 0.5, 8), stone, [c.x, 0.25, c.z]);
+      const n = Math.max(2, Math.round(c.h / 1.25));
+      for (let k = 0; k < n; k++) part(stones, new THREE.CylinderGeometry(1.16, 1.2, c.h / n * 0.97, 10), stone, [c.x + rand(-0.05, 0.05), 0.5 + (k + 0.5) * (c.h - 0.5) / n, c.z + rand(-0.05, 0.05)], [1, 1, 1], [0, rand(0, 3), k === n - 1 ? rand(-0.12, 0.12) : 0]);
+      if (ci % 2 === 0) part(stones, new THREE.CylinderGeometry(1.65, 1.2, 0.5, 8), stone, [c.x, c.h + 0.2, c.z]);
+      for (let k = 0; k < 3; k++) part(stones, new THREE.DodecahedronGeometry(rand(0.22, 0.42), 0), stone, [c.x + rand(-2.4, 2.4), 0.15, c.z + rand(-2.4, 2.4)], [1, 0.7, 1], [rand(0, 3), rand(0, 3), 0]);
+      part(still, new THREE.TorusGeometry(1.21, 0.045, 6, 28), glowMatCached(ci % 2 ? 0x2ee6ff : 0xff3df0), [c.x, Math.min(c.h - 0.6, 1.9), c.z], [1, 1, 1], [Math.PI / 2, 0, 0]);
+    } else {
+      for (let k = 0; k < 6; k++) {
+        const s = k ? rand(0.3, 0.62) : 1;
+        const a1 = (k / 5) * Math.PI * 2;
+        const g = new THREE.ConeGeometry(0.62 * s, c.h * s, 6);
+        g.translate(0, c.h * s / 2, 0);
+        part(crystals, g, ci % 2 ? crysMat : crysMat2, [c.x + (k ? Math.cos(a1) * 0.6 : 0), -0.1, c.z + (k ? Math.sin(a1) * 0.6 : 0)], [1, 1, 1], [k ? Math.sin(a1) * 0.42 : 0, rand(0, 3), k ? -Math.cos(a1) * 0.42 : rand(-0.06, 0.06)]);
+      }
+    }
+  }
+  bake(stones);
+  bake(crystals);
+  riftRoot.add(stones, crystals);
+  // jump pads to the islets
+  for (const j of RIFT_JUMPS) {
+    part(still, new THREE.CylinderGeometry(1.2, 1.35, 0.1, 28), slab, [j.x, 0.05, j.z]);
+    const r1 = part(riftRoot, new THREE.TorusGeometry(0.95, 0.06, 6, 36), glowMat(0x4cff7a), [j.x, 0.13, j.z], [1, 1, 1], [Math.PI / 2, 0, 0]);
+    riftSpin.push({ m: r1, pulse: true });
+    part(still, new THREE.ConeGeometry(0.34, 0.5, 4), glowMatCached(0x4cff7a), [j.x, 0.5, j.z]);
+  }
+  // floating broken rocks and far-off shattered moons
+  const rocks = new THREE.Group();
+  for (let i = 0; i < 34; i++) {
+    const an = rand(0, 6.28), d = rand(48, 120);
+    const s = rand(1, 5) * (d > 85 ? 1.8 : 1);
+    part(rocks, new THREE.DodecahedronGeometry(s, 1), stone, [RIFT.x + Math.cos(an) * d, rand(-26, 42), RIFT.z + Math.sin(an) * d], [1, rand(0.5, 0.9), rand(0.7, 1.2)], [rand(0, 3), rand(0, 3), 0]);
+  }
+  bake(rocks);
+  riftRoot.add(rocks);
+  const moonMat = new THREE.MeshStandardMaterial({ color: 0xc79bd8, roughness: 0.95, emissive: 0x5a1f6a, emissiveIntensity: 0.55, fog: false });
+  const moon = part(riftRoot, new THREE.SphereGeometry(34, 40, 28), moonMat, [RIFT.x - 150, 92, RIFT.z + 190]);
+  const ringM = new THREE.MeshBasicMaterial({ color: 0xff9df0, transparent: true, opacity: 0.35, side: THREE.DoubleSide, fog: false, depthWrite: false });
+  part(riftRoot, new THREE.RingGeometry(44, 66, 80), ringM, [RIFT.x - 150, 92, RIFT.z + 190], [1, 1, 1], [1.2, 0.35, 0]);
+  void moon;
+  // ways home
+  for (const p of RIFT_EXITS) {
+    const g = makePortal('🏠 BACK TO THE SHRINE', 0x4cff9a, 0x0f6aff);
+    g.position.set(p.x, 0, p.z);
+    g.rotation.y = Math.atan2(RIFT.x - p.x, RIFT.z - p.z);
+    riftRoot.add(g);
+  }
+  // item pads
+  riftPads.forEach((p) => {
+    const y = riftGround(p.x, p.z);
+    part(still, new THREE.CylinderGeometry(0.75, 0.85, 0.12, 24), slab, [p.x, y + 0.05, p.z]);
+    const rm = glowMatCached(p.rare ? 0xffcd3c : 0xffffff);
+    part(still, new THREE.TorusGeometry(0.76, 0.03, 6, 32), rm, [p.x, y + 0.12, p.z], [1, 1, 1], [Math.PI / 2, 0, 0]);
+    const orb = part(riftRoot, new THREE.IcosahedronGeometry(0.3, 2), new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.32, depthWrite: false, roughness: 0.1, emissiveIntensity: 0.8 }), [p.x, y + 1.15, p.z]);
+    const icon = makeTextSprite(0.5, 0.5);
+    icon.canvas.width = icon.canvas.height = 128;
+    icon.sprite.visible = true;
+    icon.sprite.material.depthTest = true;
+    icon.sprite.position.set(p.x, y + 1.15, p.z);
+    riftRoot.add(icon.sprite);
+    riftPadMeshes.push({ orb, icon, y: y + 1.15, kind: '' });
+  });
+  bake(still);
+  riftRoot.add(still);
+}
+// scoreboard floating over the hill
+const board = makeTextSprite(8, 4.4);
+board.sprite.material.depthTest = true;
+board.sprite.position.set(RIFT.x, 11.5, RIFT.z);
+board.sprite.visible = true;
+riftRoot.add(board.sprite);
+let boardAt = 0;
+function drawBoard() {
+  const c = board.canvas.getContext('2d');
+  const W = board.canvas.width, H = board.canvas.height;
+  c.clearRect(0, 0, W, H);
+  c.fillStyle = 'rgba(18,4,30,0.8)';
+  roundRect(c, 6, 6, W - 12, H - 12, 40);
+  c.fill();
+  c.strokeStyle = '#ff3df0';
+  c.lineWidth = 8;
+  c.stroke();
+  c.textAlign = 'center';
+  c.fillStyle = '#ff9df0';
+  c.font = 'bold 58px system-ui, sans-serif';
+  c.fillText(`⚔ FIRST TO ${PVP.winAt} KNOCKOUTS ⚔`, W / 2, 84);
+  const rows = [{ n: me.name, k: me.kos || 0, me: true, a: me.admin }, ...riftPlayers().map((p) => ({ n: p.name, k: p.kos || 0, a: p.admin })), ...[...bots.values()].map((b) => ({ n: b.name, k: b.kos || 0 }))].sort((a, b) => b.k - a.k).slice(0, 8);
+  const two = rows.length > 4;
+  c.font = `bold ${two ? 36 : 48}px system-ui, sans-serif`;
+  rows.forEach((r, i) => {
+    const x0 = two ? (i % 2 ? W / 2 + 20 : 50) : 120, w = two ? W / 2 - 80 : W - 240;
+    const y = 170 + (two ? Math.floor(i / 2) : i) * 88;
+    c.fillStyle = r.me ? '#ffcd3c' : '#ffffff';
+    c.textAlign = 'left';
+    c.fillText(`${r.a ? '👑 ' : ''}${r.n}`, x0, y, w - 70);
+    c.textAlign = 'right';
+    c.fillText(String(r.k), x0 + w, y);
+  });
+  board.tex.needsUpdate = true;
+}
+
+// ---------- a quick fade so changing worlds isn't jarring in the headset
+const fadeMesh = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 8), new THREE.MeshBasicMaterial({ color: 0xe9c8ff, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false, fog: false }));
+fadeMesh.renderOrder = 1000;
+fadeMesh.visible = false;
+camera.add(fadeMesh);
+let fadeT = 0;
+function flashFade(color) { fadeMesh.material.color.set(color); fadeT = 1; fadeMesh.visible = true; fadeMesh.material.opacity = 1; }
+// put my head at a spot, looking at another spot
+function placeMe(x, z, lookX, lookZ) {
+  const h0 = headWorld();
+  const f = forwardFlat();
+  const want = Math.atan2(-(lookX - x), -(lookZ - z));
+  const have = Math.atan2(-f.x, -f.z);
+  if (desktopMode && !renderer.xr.isPresenting) { yaw = want; pitch = 0; rig.rotation.y = yaw; } else {
+    rig.position.sub(h0).applyAxisAngle(_Y, want - have).add(h0);
+    rig.rotation.y += want - have;
+  }
+  rig.updateMatrixWorld(true);
+  const h = headWorld();
+  rig.position.x += x - h.x;
+  rig.position.z += z - h.z;
+  rig.position.y = groundAt(x, z) || 0;
+  me.vy = 0;
+  me.history = [];
+  rig.updateMatrixWorld(true);
+}
+function riftSpawn() {
+  // the spawn spot farthest from everyone else
+  const foes = riftFoes();
+  let best = null, bd = -1;
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + 0.2;
+    const x = RIFT.x + Math.cos(a) * 22, z = RIFT.z + Math.sin(a) * 22;
+    const d = foes.reduce((m, f) => Math.min(m, Math.hypot(f.mesh.position.x - x, f.mesh.position.z - z)), 99) + Math.random() * 3;
+    if (d > bd) { bd = d; best = { x, z }; }
+  }
+  placeMe(best.x, best.z, RIFT.x, RIFT.z);
+  me.safeUntil = now() + PVP.safe;
+}
+function enterRift() {
+  endForms();
+  flashFade(0xd86bff);
+  riftSpawn();
+  sfx('void');
+  me.lastHitBy = null;
+  checkRift();
+  banner('⚔ THE RIFT REALM ⚔', '#ff9df0', 3);
+  toast(me.core ? `Players can fight here! First to ${PVP.winAt} knockouts wins` : 'Get a core bundle in the Shop to fight with powers', 4);
+}
+function leaveRift() {
+  flashFade(0xa8ffd8);
+  placeMe(PORTAL.x - 2.6, PORTAL.z - 2.4, 0, 0);
+  me.portalCool = now() + 2;
+  sfx('rise');
+  checkRift();
+  toast('Back at the Shrine');
+}
+function checkRift() {
+  const was = inRift;
+  inRift = headWorld().z > RIFT_EDGE;
+  if (was === inRift) return;
+  paintSky(inRift ? 'rift' : timeName);
+  ocean.visible = !inRift;
+  if (inRift) me.safeUntil = Math.max(me.safeUntil || 0, now() + PVP.safe);
+  else { for (const b of [...bots.values()]) dropBot(b); me.safeUntil = 0; me.slowUntil = 0; }
+  fairFight();
+}
+// Fair Fights (Greyson's admin page): in the Rift his unlimited, god and speed switches rest, so a match is a real match
+function fairFight() {
+  const rest = me.admin && inRift && save.fair !== false;
+  if (rest && !me.resting) {
+    me.resting = { unlimited: me.unlimited, god: me.god, speedy: me.speedy };
+    me.unlimited = me.god = me.speedy = false;
+    if (me.titanUntil > now() + 60) me.titanUntil = 0;
+    if (me.creatureUntil > now() + 60) me.creatureUntil = 0;
+  } else if (!rest && me.resting) { Object.assign(me, me.resting); me.resting = null; }
+}
+function adminSwitch(k) {
+  if (me.resting) return toast('Fair Fights is on in the Rift (switch it off here first)');
+  me[k] = !me[k];
+  menu('admin');
+}
+
+// ---------- who I can hit: real players in the Rift, and the practice rivals
+const riftPlayers = () => [...net.players.values()].filter((p) => p.head && p.head.z > RIFT_EDGE);
+function foeOf(p) {
+  if (!p.foe) p.foe = { id: 'pl:' + p.id, kind: 'player', alive: true, flash: 0, p, mesh: { position: new V3() } };
+  const S = p.scale || 1;
+  p.foe.mesh.position.set(p.head.x, p.head.y - 0.45 * S, p.head.z);
+  return p.foe;
+}
+function riftFoes() {
+  if (!inRift) return [];
+  const out = [];
+  for (const p of riftPlayers()) out.push(foeOf(p));
+  for (const b of bots.values()) if (!b.down && b.head) out.push(foeOf(b));
+  return out;
+}
+function* allFoes() {
+  if (inRift) yield* riftFoes();
+  else yield* enemies.values();
+}
+function hitFoe(pid, dmg, slow) {
+  const p = bots.get(pid) || net.players.get(pid);
+  if (!p || !inRift) return;
+  const d = Math.min(PVP.maxHit, Math.round(dmg * PVP.mult));
+  if (d < 1 && !slow) return;
+  me.safeUntil = 0; // attacking ends your own arrival shield
+  if (p.safe) { damageNumber(foeOf(p).mesh.position.clone().add(new V3(0, 0.8, 0)), '🛡'); return; }
+  sfx('hit');
+  damageNumber(foeOf(p).mesh.position.clone().add(new V3(rand(-0.4, 0.4), 0.8, rand(-0.4, 0.4))), d);
+  burst(foeOf(p).mesh.position, 0xffffff, 6, 3);
+  if (p.bot) botHurt(p, d, slow);
+  else net.send({ t: 'pvp', to: pid, d, s: slow || 0 });
+}
+// someone else's power hit me
+function onPvpHit(m) {
+  const p = net.players.get(m.from);
+  if (!inRift || !p || !p.head || p.head.z < RIFT_EDGE) return;
+  const t = now();
+  if (t < me.deadUntil || t < (me.safeUntil || 0)) return;
+  if (!(p.dmgAt > t - 1)) { p.dmgAt = t; p.dmgSum = 0; }
+  const d = Math.min(clamp(+m.d || 0, 0, PVP.maxHit), PVP.maxPerSec - p.dmgSum);
+  if (d <= 0) return;
+  p.dmgSum += d;
+  me.lastHitBy = { id: p.id, name: p.name, t };
+  if (m.s) me.slowUntil = t + clamp(+m.s || 0, 0, 4);
+  hurt(d);
+}
+function riftKO() {
+  const by = me.lastHitBy && now() - me.lastHitBy.t < 8 ? me.lastHitBy : null;
+  me.lastHitBy = null;
+  me.hp = me.maxHp;
+  me.deadUntil = now() + 1.5;
+  me.shieldHp = 0;
+  me.slowUntil = 0;
+  endForms();
+  burst(headWorld(), coreInfo().color, 50, 7);
+  if (by && by.bot) { const b = bots.get(by.id); if (b) b.kos = (b.kos || 0) + 1; }
+  const m = { t: 'ko', v: me.name, by: by && !by.bot ? by.id : '' };
+  net.send(m);
+  flashFade(0xff4c6a);
+  riftSpawn();
+  me.safeUntil = now() + PVP.safe + 1.5;
+  banner(by ? `${by.name} knocked you out!` : 'Knocked out!', '#ff8a9a', 2.4);
+  toast('Back in the fight! You have a shield for a few seconds', 3);
+}
+function onKO(m) {
+  const v = net.players.get(m.from);
+  if (!v) return;
+  if (v.head) burst(v.head, coreLook(v.core).color, 50, 7);
+  if (m.by === net.myId) myKO(v.name, true);
+  else if (inRift) { const k = net.players.get(m.by); toast(k ? `${k.name} knocked out ${v.name}` : `${v.name} is out`, 2.5); }
+}
+function myKO(name, real) {
+  if (!inRift) return;
+  me.kos = (me.kos || 0) + 1;
+  const amt = (real ? PVP.koCoins : PVP.botCoins) * coinMul();
+  me.coins += amt;
+  sfx('coin');
+  buzzBoth(0.8, 220);
+  if (real) {
+    me.realKos = (me.realKos || 0) + 1;
+    save.stats.riftKOs = (save.stats.riftKOs || 0) + 1;
+    for (const [id, c] of Object.entries(COSMETICS)) if (c.rift === save.stats.riftKOs) { setTimeout(() => banner(`🎩 UNLOCKED: ${c.n.toUpperCase()}!`, '#ff9df0', 3.5), 2600); me.sendThings = true; void id; }
+  }
+  quest('RiftKO');
+  banner(`💥 YOU KNOCKED OUT ${name.toUpperCase()}! (${me.kos}/${PVP.winAt})`, '#ffcd3c', 2.2);
+  toast(`+${amt} coins`);
+  if (me.kos >= PVP.winAt) {
+    const real3 = (me.realKos || 0) >= 3;
+    const prize = real3 ? PVP.winCoins : PVP.botWinCoins;
+    me.coins += prize;
+    if (real3) badge('RiftChampion');
+    net.send({ t: 'pvpwin', n: me.name });
+    newMatch();
+    setTimeout(() => { banner(`🏆 YOU WIN THE MATCH! +${prize} coins`, '#ffcd3c', 4); music.victory(); }, 900);
+    for (let i = 0; i < 4; i++) setTimeout(() => burst(new V3(RIFT.x + rand(-8, 8), 9, RIFT.z + rand(-8, 8)), [0xffcd3c, 0xff3df0, 0x2ee6ff][i % 3], 40, 9), 900 + i * 250);
+  }
+  persist();
+}
+function newMatch() { me.kos = 0; me.realKos = 0; for (const b of bots.values()) b.kos = 0; }
+function onPvpWin(m) {
+  const p = net.players.get(m.from);
+  newMatch();
+  if (inRift && p) { banner(`🏆 ${p.name.toUpperCase()} WINS THE MATCH!`, '#ff9df0', 4); sfx('rise'); }
+}
+
+// ---------- practice rivals: when no real player is in the Rift with you, two rivals show up to spar
+const bots = new Map();
+const BOT_NAMES = ['Rift Rival', 'Shadow Rival'];
+function addBot(i) {
+  const pool = GIVEABLE.filter((n) => !CORES[n].fusion);
+  const pick = (k) => { const l = Object.keys(COSMETICS).filter((id) => COSMETICS[id].slot === k); return l[(Math.random() * l.length) | 0]; };
+  const b = { id: 'bot' + i, name: BOT_NAMES[i], bot: true, core: pool[(Math.random() * pool.length) | 0], hp: 100, kos: 0, scale: 1, muted: false, look: { hat: pick('hat'), back: pick('back'), suit: pick('suit') }, pos: new V3(), vel: new V3(), y: 0, vy: 0, side: i ? 1 : -1, turnAt: 0, shootAt: now() + 2.5 + i, punch: 0 };
+  bots.set(b.id, b);
+  botSpawn(b);
+  makeAvatar(b);
+  return b;
+}
+function dropBot(b) { removeAvatar(b); bots.delete(b.id); }
+function botSpawn(b) {
+  const a = rand(0, 6.28);
+  b.pos.set(RIFT.x + Math.cos(a) * 12, 0, RIFT.z + Math.sin(a) * 12);
+  b.hp = 100;
+  b.down = 0;
+  b.safeUntil = now() + 1.5;
+  b.slow = 0;
+}
+function botHurt(b, d, slow) {
+  if (b.down) return;
+  b.hp -= d;
+  if (slow) b.slow = now() + slow;
+  if (b.hp > 0) return;
+  b.hp = 0;
+  b.down = now() + 4;
+  burst(b.head, coreLook(b.core).color, 50, 7);
+  sfx('boom');
+  myKO(b.name, false);
+}
+function updateBots(dt, t) {
+  const want = inRift && !riftPlayers().length ? 2 : 0;
+  if (!want) { if (bots.size) for (const b of [...bots.values()]) dropBot(b); return; }
+  for (let i = 0; i < want; i++) if (!bots.has('bot' + i)) addBot(i);
+  const h = headWorld();
+  const hurtable = t > me.deadUntil && t > (me.safeUntil || 0);
+  for (const b of bots.values()) {
+    if (b.down) { if (t > b.down) { botSpawn(b); b.av.st.ready = false; for (const s of ['left', 'right']) { b.av.arms[s].ready = false; b.av.legs[s].ready = false; } } else continue; }
+    const dx = h.x - b.pos.x, dz = h.z - b.pos.z, d = Math.hypot(dx, dz) || 1;
+    if (t > b.turnAt) { b.turnAt = t + rand(1.2, 3); b.side = Math.random() < 0.5 ? -1 : 1; b.gap = rand(6, 13); if (b.y <= 0.01 && Math.random() < 0.4) b.vy = 6.5; }
+    const go = d > b.gap + 2 ? 1 : d < b.gap - 2 ? -0.8 : 0;
+    const want2 = new V3(dx / d * go - dz / d * b.side * 0.8, 0, dz / d * go + dx / d * b.side * 0.8).multiplyScalar(t < b.slow ? 1.4 : 3.4);
+    b.vel.lerp(want2, Math.min(1, dt * 4));
+    b.pos.addScaledVector(b.vel, dt);
+    const c = Math.hypot(b.pos.x - RIFT.x, b.pos.z - RIFT.z);
+    if (c > 30) { b.pos.x = RIFT.x + (b.pos.x - RIFT.x) * 30 / c; b.pos.z = RIFT.z + (b.pos.z - RIFT.z) * 30 / c; b.side = -b.side; }
+    riftPush(b.pos, 0.4, b.y);
+    b.vy -= 18 * dt;
+    b.y = Math.max(0, b.y + b.vy * dt);
+    if (b.y === 0) b.vy = Math.max(0, b.vy);
+    b.safe = t < b.safeUntil;
+    // aim and throw core shots (slow enough to dodge)
+    const faceYaw = Math.atan2(-dx, -dz);
+    b.headQ = new THREE.Quaternion().setFromAxisAngle(_Y, faceYaw);
+    b.head = new V3(b.pos.x, riftGround(b.pos.x, b.pos.z) + b.y + 1.58, b.pos.z);
+    b.rxT = t;
+    if (hurtable && t > b.shootAt && d < 26) {
+      b.shootAt = t + rand(1.1, 2.4);
+      b.punch = t + 0.3;
+      const from = b.head.clone().add(new V3(0.2, -0.3, -0.5).applyQuaternion(b.headQ));
+      const to = h.clone().add(new V3(rand(-0.5, 0.5), -0.35 * me.scale + rand(-0.3, 0.3), rand(-0.5, 0.5)));
+      spawnShot(from, to.sub(from), { color: coreLook(b.core).color, size: 1.3, speed: 17, mine: false, dmg: 0 });
+      Object.assign(shots[shots.length - 1], { foe: b, foeDmg: 9 });
+      sfx('shot');
+    }
+    const q = fistQuat(faceYaw);
+    const reach = t < b.punch ? 1 : 0;
+    const bob = Math.sin(t * 3 + b.turnAt) * 0.03;
+    b.l = new V3(-0.17, -0.4 + bob, -0.3).applyQuaternion(b.headQ).add(b.head);
+    b.r = new V3(0.17 - reach * 0.1, -0.4 - bob + reach * 0.08, -0.3 - reach * 0.28).applyQuaternion(b.headQ).add(b.head);
+    b.lq = b.rq = q;
+    b.fc = [0.9, 0.9, 0.7, 0.9, 0.9, 0.7];
+  }
+}
+
+// ---------- every frame in (or near) the Rift
+function riftPush(pos, rad, feetAbove) {
+  for (const c of RIFT_COVER) {
+    if (feetAbove > c.h - 0.2) continue;
+    const dx = pos.x - c.x, dz = pos.z - c.z, d = Math.hypot(dx, dz), min = c.r + rad;
+    if (d < min && d > 1e-3) { pos.x += dx / d * (min - d); pos.z += dz / d * (min - d); }
+  }
+}
+function riftBlocks(p) {
+  for (const c of RIFT_COVER) if (p.y < c.h && Math.hypot(p.x - c.x, p.z - c.z) < c.r) return true;
+  const g = riftGround(p.x, p.z);
+  return g !== null && p.y < g - 0.1 && p.y > g - 1.5;
+}
+function claimPad(i, by) { // the host decides who got it
+  const p = riftPads[i];
+  if (!p || now() < p.readyAt) return;
+  const m = { t: 'padGone', i, by, c: p.c };
+  net.send(m);
+  onPadGone(m);
+}
+function onPadGone(m) {
+  const p = riftPads[m.i];
+  if (!p) return;
+  p.c = m.c | 0;
+  if (m.by === net.myId) gainItem(padKind(m.i), 'Picked up');
+  p.c++;
+  p.readyAt = now() + PVP.padSecs;
+  if (inRift) burst(new V3(p.x, riftPadMeshes[m.i].y, p.z), ITEMS[padKind(m.i)].color, 16, 3);
+}
+let riftTrackAt = 0;
+function updateRift(dt, t) {
+  checkRift();
+  riftRoot.visible = inRift;
+  for (const m of swirlMats) m.uniforms.time.value = t % 1000;
+  if (fadeT > 0) { fadeT -= dt * 1.5; fadeMesh.material.opacity = clamp(fadeT, 0, 1); fadeMesh.visible = fadeT > 0; }
+  const body = headWorld().add(new V3(0, -0.5 * me.scale, 0));
+  const step = (p, r) => Math.hypot(body.x - p.x, body.z - p.z) < r;
+  if (!inRift) {
+    if (t > (me.portalCool || 0) && step(PORTAL, 1.05) && body.y < 5) { me.portalCool = t + 2; enterRift(); }
+    if (step(WARDROBE, 1.5)) {
+      if (!me.atWardrobe) { me.atWardrobe = true; menu('looks'); if (desktopMode) toggleDesktopMenu(true); toast('Wardrobe: pick your look on your wrist menu', 3); }
+    } else if (!step(WARDROBE, 2.4)) me.atWardrobe = false;
+    return;
+  }
+  if (t > (me.portalCool || 0) && RIFT_EXITS.some((p) => step(p, 1.15))) {
+    if (t < (me.lastHurt || 0) + 3) { me.portalCool = t + 1; toast("Can't leave right after getting hit"); } else return leaveRift();
+  }
+  if (me.scale < 1.6) { const h = headWorld(); const q = h.clone(); riftPush(q, 0.35, rig.position.y); rig.position.x += q.x - h.x; rig.position.z += q.z - h.z; }
+  for (const j of RIFT_JUMPS) if (step(j, 1.2) && me.grounded && t > (me.padJump || 0)) { me.padJump = t + 0.8; me.vy = 16; me.grounded = false; me.lastJump = t; sfx('jump'); buzzBoth(0.6, 120); }
+  riftPads.forEach((p, i) => {
+    const M = riftPadMeshes[i];
+    const up = t >= p.readyAt;
+    M.orb.visible = M.icon.sprite.visible = up;
+    if (!up) return;
+    const k = padKind(i);
+    if (M.kind !== k) {
+      M.kind = k;
+      M.orb.material.color.set(ITEMS[k].color);
+      M.orb.material.emissive.set(ITEMS[k].color);
+      const c = M.icon.canvas.getContext('2d');
+      c.clearRect(0, 0, 128, 128);
+      c.font = '76px system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillStyle = '#fff';
+      c.fillText(ITEMS[k].e, 64, 70);
+      M.icon.tex.needsUpdate = true;
+    }
+    M.orb.position.y = M.icon.sprite.position.y = M.y + Math.sin(t * 2 + i) * 0.08;
+    if (step(p, 1.1 * Math.min(me.scale, 2)) && Math.abs(body.y - M.y) < 2.2 * me.scale && t > me.deadUntil && t > (me.padTry || 0)) {
+      me.padTry = t + 0.4;
+      if (net.isHost) claimPad(i, net.myId); else net.send({ t: 'pad', i });
+    }
+  });
+  for (const s of riftSpin) s.m.scale.setScalar(0.85 + 0.2 * (0.5 + 0.5 * Math.sin(t * 5)));
+  updateBots(dt, t);
+  // health bars over everyone in the Rift
+  for (const p of [...riftPlayers(), ...bots.values()]) {
+    if (!p.av) continue;
+    if (!p.bar) { p.bar = makeHpBar(0.8); p.av.g.add(p.bar.sprite); }
+    const key = `${Math.ceil(p.hp)}${p.safe ? 's' : ''}`;
+    if (p.barKey !== key) { p.barKey = key; drawHpBar(p.bar, clamp(p.hp / 100, 0, 1), p.safe ? '🛡' : ''); }
+    p.bar.sprite.position.copy(p.av.tag.sprite.position).y += 0.14 * (p.scale || 1);
+  }
+  if (t > boardAt) { boardAt = t + 0.5; drawBoard(); }
+  if (t > riftTrackAt) { riftTrackAt = t + 5; if (!me.core) toast('Get a core bundle (wrist > Shop) to fight with powers', 3); }
+}
+
+// ============================================================ boss proof: only Greyson can be the boss
+// His code makes a secret key on his own device. When someone says they're the boss, every other game sends them a random
+// number to sign; only that key can sign it. No valid signature = no crown, no Admin Core, no boss tools over the network.
+const bytesToB64 = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const b64ToBytes = (s) => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+const bossText = (n, who, asker) => new TextEncoder().encode(`eotf-boss|${n}|${who}|${asker}`);
+const SIGN = { name: 'ECDSA', hash: 'SHA-256' };
+const bossPub = () => (bossPub.k = bossPub.k || crypto.subtle.importKey('jwk', BOSS_PUB, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']));
+const bossPriv = (d) => crypto.subtle.importKey('jwk', { ...BOSS_PUB, d }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+async function bossKeyFromCode(code) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveBits']);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode('eotf-boss-v6'), iterations: 400000 }, base, 256));
+  const n = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
+  const d = (BigInt('0x' + [...bits].map((b) => b.toString(16).padStart(2, '0')).join('')) % (n - 1n)) + 1n;
+  const hex = d.toString(16).padStart(64, '0');
+  return bytesToB64(hex.match(/../g).map((h) => parseInt(h, 16)));
+}
+async function bossKeyWorks(d) {
+  try {
+    const msg = bossText('self', 'me', 'me');
+    const sig = await crypto.subtle.sign(SIGN, await bossPriv(d), msg);
+    return await crypto.subtle.verify(SIGN, await bossPub(), sig, msg);
+  } catch (e) { return false; }
+}
+async function unlockBoss(code) {
+  const d = await bossKeyFromCode(code);
+  if (!(await bossKeyWorks(d))) return false;
+  const b = readSave(SAVE_KEYS.boss) || { ...freshSave(), coins: 1000 };
+  b.v = 6;
+  b.bossKey = d;
+  b.core = 'Admin Core';
+  writeSave(SAVE_KEYS.boss, b);
+  writeSave(SLOT_KEY, 'boss');
+  return true;
+}
+function lockBoss() {
+  persist();
+  writeSave(SLOT_KEY, 'main');
+  location.reload();
+}
+// a save that says "boss" but whose key doesn't really work gets nothing
+if (me.admin) bossKeyWorks(save.bossKey).then((ok) => {
+  if (ok) return;
+  me.admin = false;
+  me.unlimited = me.god = me.speedy = false;
+  refreshCores();
+  setHandColor();
+  showAdminBadge();
+});
+function askBossProof(p) {
+  const t = now();
+  if (p.admin || (p.askAt && t < p.askAt + 6) || (p.asks || 0) > 5) return;
+  p.askAt = t;
+  p.asks = (p.asks || 0) + 1;
+  p.nonce = bytesToB64(crypto.getRandomValues(new Uint8Array(18)));
+  net.send({ t: 'bossAsk', to: p.id, n: p.nonce });
+}
+async function answerBossProof(m) {
+  if (!me.admin || !save.bossKey || typeof m.n !== 'string' || m.n.length > 40) return;
+  const sig = await crypto.subtle.sign(SIGN, await bossPriv(save.bossKey), bossText(m.n, net.myId, m.from));
+  net.send({ t: 'bossSig', to: m.from, n: m.n, s: bytesToB64(sig) });
+}
+async function checkBossProof(m) {
+  const p = net.players.get(m.from);
+  if (!p || p.admin || !p.nonce || m.n !== p.nonce) return;
+  p.nonce = '';
+  let ok = false;
+  try { ok = await crypto.subtle.verify(SIGN, await bossPub(), b64ToBytes(m.s), bossText(m.n, p.id, net.myId)); } catch (e) { /* not him */ }
+  if (!ok || !net.players.has(p.id)) return;
+  p.admin = true;
+  if (p.av) addKingLook(p);
+  kingEntrance(p.name);
+}
+
 // ============================================================ movement helpers
 const tmp = new V3();
 function headWorld() { return camera.getWorldPosition(new V3()); }
@@ -4736,6 +6032,10 @@ function moveRig(delta) {
   rig.position.z += delta.z;
 }
 function teleportHome(fromDeath = false) {
+  if (inRift && !fromDeath) {
+    if (now() < (me.lastHurt || 0) + 5) return toast("Can't leave right after getting hit");
+    return leaveRift();
+  }
   const h = headWorld();
   rig.position.x += 0 - h.x + rand(-2, 2);
   rig.position.z += 4 - h.z;
@@ -4750,36 +6050,37 @@ function teleportHome(fromDeath = false) {
 // and predicted a little ahead between network updates, so it moves fluidly instead of jumping.
 function makeAvatar(p) {
   const g = new THREE.Group();
-  const color = (CORES[p.core] || CORES['Water Core']).color;
+  const color = coreLook(p.core).color;
   const visorMat = glowMat(color);
+  const suit = suitMat.clone();
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 18, 14), skinMat);
   const visor = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.06), visorMat);
   visor.position.set(0, 0.02, -0.12);
-  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.142, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), suitMat);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.142, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), suit);
   helmet.rotation.x = 0.25;
   head.add(visor, helmet);
   const neck = new THREE.Mesh(limbGeo(0.05, 0.045), skinMat);
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.26, 4, 14), suitMat);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.26, 4, 14), suit);
   const emblem = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), visorMat);
   emblem.position.set(0, 0.06, -0.11);
   emblem.scale.set(1, 1, 0.4);
   body.add(emblem);
-  const hips = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), suitMat);
+  const hips = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), suit);
   const belt = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.012, 6, 24), visorMat);
   belt.rotation.x = Math.PI / 2;
   const arms = {};
   const legs = {};
   for (const side of ['left', 'right']) {
-    const upper = new THREE.Mesh(limbGeo(0.047, 0.041), suitMat);
-    const fore = new THREE.Mesh(limbGeo(0.041, 0.033), suitMat);
-    const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.043, 10, 8), suitMat);
-    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), suitMat);
+    const upper = new THREE.Mesh(limbGeo(0.047, 0.041), suit);
+    const fore = new THREE.Mesh(limbGeo(0.041, 0.033), suit);
+    const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.043, 10, 8), suit);
+    const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), suit);
     const hand = makeHandModel(side, visorMat, false);
     g.add(upper, fore, elbow, shoulder, hand.g);
     arms[side] = { s: side === 'left' ? -1 : 1, upper, fore, elbow, shoulder, hand, el: new V3(), ready: false, pos: new V3(), q: new THREE.Quaternion(), curl: { i: 0.2, g: 0.25, t: 0.2 } };
-    const thigh = new THREE.Mesh(limbGeo(0.068, 0.052), suitMat);
-    const shin = new THREE.Mesh(limbGeo(0.052, 0.04), suitMat);
-    const knee = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), suitMat);
+    const thigh = new THREE.Mesh(limbGeo(0.068, 0.052), suit);
+    const shin = new THREE.Mesh(limbGeo(0.052, 0.04), suit);
+    const knee = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), suit);
     const foot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.06, 0.22), bootMat);
     g.add(thigh, shin, knee, foot);
     legs[side] = { s: side === 'left' ? -1 : 1, thigh, shin, knee, foot, kn: new V3(), ready: false, ft: new V3() };
@@ -4792,7 +6093,9 @@ function makeAvatar(p) {
   drawTextSprite(tag, p.name, '#ffffff', 'rgba(20,10,50,0.7)');
   scene.add(g);
   g.add(head, neck, body, hips, belt, tag.sprite);
-  p.av = { g, head, visor, body, hips, belt, neck, arms, legs, hl, hr, tag, st: { ready: false, bodyYaw: 0, vel: new V3(), lastHead: new V3(), phase: 0, hf: 1.6, air: 0 } };
+  p.av = { suit, cos: { hat: null, face: null, back: null }, g, head, visor, body, hips, belt, neck, arms, legs, hl, hr, tag, st: { ready: false, bodyYaw: 0, vel: new V3(), lastHead: new V3(), phase: 0, hf: 1.6, air: 0 } };
+  suit.color.set(SUIT_COLOR);
+  applyAvatarLook(p);
 }
 const _aq = new THREE.Quaternion();
 const _ae = new THREE.Euler();
@@ -4803,10 +6106,20 @@ function predicted(p, base, vel, out) {
   if (vel) out.addScaledVector(vel, age);
   return out;
 }
+function* everyBody() {
+  yield* net.players.values();
+  yield* bots.values();
+  if (model && model.av.g.visible) yield model;
+}
 function updateAvatars(dt) {
   const t = now();
-  for (const p of net.players.values()) {
+  for (const p of everyBody()) {
     if (!p.av || !p.head) continue;
+    if (!p.model) {
+      p.av.g.visible = !p.down && (p.head.z > RIFT_EDGE) === inRift; // only draw people in the same world as me
+      if (!p.av.g.visible) { if (p.av.pet) p.av.pet.visible = false; continue; }
+      if (p.bar) p.bar.sprite.visible = inRift;
+    }
     const av = p.av;
     const st = av.st;
     const S = p.scale || 1;
@@ -4929,9 +6242,12 @@ function updateAvatars(dt) {
     }
     st.ready = true;
     av.tag.sprite.position.set(H.x, H.y + 0.35 * S, H.z);
-    const col = (CORES[p.core] || CORES['Water Core']).color;
-    if (!av.pet || av.pet.userData.color !== col) { if (av.pet) scene.remove(av.pet); av.pet = makePet(col); }
-    petFollow(av.pet, H, headYaw, 1, t, S > 1.2 || !!p.form);
+    const col = coreLook(p.core).color;
+    if (!p.model && !p.bot) {
+      if (!av.pet || av.pet.userData.color !== col) { if (av.pet) scene.remove(av.pet); av.pet = makePet(col); }
+      petFollow(av.pet, H, headYaw, 1, t, S > 1.2 || !!p.form);
+    }
+    animateLook(p, t, dt);
     updateKingLook(p, t, dt);
   }
 }
@@ -4970,12 +6286,13 @@ function setStatus(s) { $('status').textContent = s; }
 function onMessage(msg, conn) {
   // the host relays messages meant for others
   if (net.isHost && conn) {
+    msg.from = conn.peer; // nobody can pretend to be someone else
     if (typeof msg.to === 'string' && msg.to !== net.myId) {
       const c = net.conns.get(msg.to);
       if (c && c.open) c.send(msg);
       return;
     }
-    if (!msg.to && ['state', 'shot', 'fx', 'pfx', 'king'].includes(msg.t)) {
+    if (!msg.to && ['state', 'shot', 'fx', 'pfx', 'ifx', 'ko', 'pvpwin'].includes(msg.t)) {
       for (const c of net.conns.values()) if (c !== conn && c.open) c.send(msg);
     }
   }
@@ -5027,16 +6344,21 @@ function onMessage(msg, conn) {
       if (msg.rq) p.rq = new THREE.Quaternion(...msg.rq).normalize();
       if (Array.isArray(msg.fc) && msg.fc.length === 6) p.fc = msg.fc.map((x) => clamp(+x || 0, 0, 1));
       p.scale = msg.s;
-      p.owned = msg.o || [];
-      p.admin = !!msg.a;
-      if (p.admin && p.av) addKingLook(p);
+      if (Array.isArray(msg.o)) p.things = msg.o.filter((x) => typeof x === 'string').slice(0, 60);
+      if (msg.lk && typeof msg.lk === 'object') { p.look = cleanLook(msg.lk); applyAvatarLook(p); }
+      p.hp = clamp(+msg.hp || 0, 0, 100);
+      p.kos = msg.ko | 0;
+      p.safe = !!msg.sf;
+      p.rxT = now();
+      if (msg.a) askBossProof(p);
+      if (msg.c && CORES[msg.c] && CORES[msg.c].admin && !p.admin) msg.c = ''; // only the real boss has the Admin Core
       if ((msg.f || '') !== (p.form || '')) {
         p.form = msg.f || '';
         if (p.av && !p.admin) drawTextSprite(p.av.tag, p.form ? `${p.name} · ${p.form}` : p.name, '#ffffff', 'rgba(20,10,50,0.7)');
       }
       if (p.core !== msg.c) {
         p.core = msg.c;
-        const col = (CORES[p.core] || CORES['Water Core']).color;
+        const col = coreLook(p.core).color;
         p.av.visor.material.color.set(col);
         p.av.visor.material.emissive.set(col);
         p.av.hl.material = p.av.visor.material;
@@ -5045,13 +6367,20 @@ function onMessage(msg, conn) {
       break;
     }
     case 'shot': fireShot(new V3(...msg.o), new V3(...msg.d), msg.c, false, 0); break;
-    case 'pfx': if (CORES[msg.c]) doPower(msg.id, CORES[msg.c], msg.c, new V3(...msg.o), new V3(...msg.d), msg.s || 1, false, msg.f ? new V3(...msg.f) : null); break;
+    case 'pfx': if (CORES[msg.c] && (!CORES[msg.c].admin || senderIsAdmin(msg.from))) doPower(msg.id, CORES[msg.c], msg.c, new V3(...msg.o), new V3(...msg.d), msg.s || 1, false, msg.f ? new V3(...msg.f) : null); break;
     case 'event': startEvent(msg.k, msg.secs); break;
     case 'adminEvent': if (net.isHost && senderIsAdmin(msg.from)) adminEvent(); break;
-    case 'king': kingEntrance(msg.name); break;
+    case 'bossAsk': answerBossProof(msg); break;
+    case 'bossSig': checkBossProof(msg); break;
+    case 'ifx': if (THROW[msg.k]) launchThrow(msg.k, new V3(...msg.o), new V3(...msg.d), clamp(+msg.s || 1, 1, 6), false); break;
+    case 'pvp': onPvpHit(msg); break;
+    case 'ko': onKO(msg); break;
+    case 'pvpwin': onPvpWin(msg); break;
+    case 'pad': if (net.isHost) claimPad(msg.i | 0, msg.from); break;
+    case 'padGone': onPadGone(msg); break;
     case 'fx':
-      if (msg.k === 'ring') ring(new V3(...msg.at), (CORES[msg.c] || CORES['Water Core']).color, msg.r);
-      else burst(new V3(...msg.at), (CORES[msg.c] || CORES['Water Core']).color, 14, 3);
+      if (msg.k === 'ring') ring(new V3(...msg.at), coreLook(msg.c).color, msg.r);
+      else burst(new V3(...msg.at), coreLook(msg.c).color, 14, 3);
       break;
     case 'hit': if (net.isHost) damageEnemy(msg.id, msg.dmg, msg.by); break;
     case 'enemies': applyEnemyList(msg.l); break;
@@ -5072,17 +6401,21 @@ function onMessage(msg, conn) {
     case 'adminSpawn': if (net.isHost && senderIsAdmin(msg.from) && BOSSES[msg.k]) spawnBoss(msg.k, msg.x, msg.z, { summoned: true, rise: true }); break;
     case 'adminClear': if (net.isHost && senderIsAdmin(msg.from)) clearSummoned(); break;
     case 'adminTime': if (net.isHost && senderIsAdmin(msg.from)) { setTime(msg.v); net.send({ t: 'time', v: msg.v }); } break;
-    case 'give':
-      if (CORES[msg.core] && !CORES[msg.core].admin) {
-        me.owned.add(msg.core);
-        persist();
-        toast(`🎁 ${msg.fromName} gave you ${msg.core}!`, 4);
+    case 'give': {
+      // only Greyson can give bundles away, and only whole bundles
+      const b = BUNDLES.find((x) => x.id === msg.b);
+      if (b && senderIsAdmin(msg.from)) {
+        const first = !me.core;
+        addBundle(b.id);
+        if (first) me.core = b.cores[0];
+        toast(`🎁 ${msg.fromName || 'The Boss'} gave you the ${b.name}!`, 4);
         sfx('coin');
         drawWrist();
       }
       break;
+    }
     case 'tradeOffer':
-      if (CORES[msg.give] && CORES[msg.want]) {
+      if (typeof msg.give === 'string' && typeof msg.want === 'string' && thingName(msg.give) && thingName(msg.want)) {
         menu('tradeAsk', msg);
         toast(`Trade from ${msg.fromName}`, 4);
         buzz('left', 0.6, 150);
@@ -5092,6 +6425,11 @@ function onMessage(msg, conn) {
     case 'tradeReply': onTradeReply(msg); break;
   }
 }
+function cleanLook(l) {
+  const out = {};
+  for (const k of Object.keys(SLOTS)) if (typeof l[k] === 'string' && COSMETICS[l[k]] && COSMETICS[l[k]].slot === k) out[k] = l[k];
+  return out;
+}
 function senderIsAdmin(id) {
   const p = net.players.get(id);
   return !!(p && p.admin);
@@ -5100,7 +6438,7 @@ function addPlayer(id, name) {
   if (id === net.myId) return null;
   let p = net.players.get(id);
   if (p) return p;
-  p = { id, name: name || 'Player', core: 'Water Core', owned: [], muted: false };
+  p = { id, name: name || 'Player', core: '', things: [], look: {}, hp: 100, kos: 0, muted: false };
   net.players.set(id, p);
   makeAvatar(p);
   if (net.voice && net.stream && !net.isHost && net.calledAll) callPlayer(id);
@@ -5298,7 +6636,10 @@ function sendState() {
   const qa = (q) => [f(q.x), f(q.y), f(q.z), f(q.w)];
   const c2 = (v) => Math.round(v * 100) / 100;
   const form = now() < me.titanUntil ? coreInfo().titan.name : now() < me.creatureUntil ? coreInfo().creature : '';
-  net.send({ t: 'state', n: me.name, c: me.core, s: me.scale, a: me.admin, f: form, o: [...me.owned], h: [f(h.x), f(h.y), f(h.z), f(q.x), f(q.y), f(q.z), f(q.w)], l: [f(l.x), f(l.y), f(l.z)], r: [f(r.x), f(r.y), f(r.z)], lq: qa(lp.q), rq: qa(rp.q), fc: [c2(lp.c.i), c2(lp.c.g), c2(lp.c.t), c2(rp.c.i), c2(rp.c.g), c2(rp.c.t)] });
+  // what you own and wear changes rarely, so it only goes out once a second
+  let slow = {};
+  if (me.sendThings || now() > (me.thingsAt || 0)) { me.thingsAt = now() + 1; me.sendThings = false; slow = { o: myThings(), lk: save.look }; }
+  net.send({ t: 'state', n: me.name, c: me.core, s: me.scale, a: me.admin, f: form, hp: Math.round(me.hp), ko: me.kos || 0, sf: inRift && now() < (me.safeUntil || 0) ? 1 : 0, ...slow, h: [f(h.x), f(h.y), f(h.z), f(q.x), f(q.y), f(q.z), f(q.w)], l: [f(l.x), f(l.y), f(l.z)], r: [f(r.x), f(r.y), f(r.z)], lq: qa(lp.q), rq: qa(rp.q), fc: [c2(lp.c.i), c2(lp.c.g), c2(lp.c.t), c2(rp.c.i), c2(rp.c.g), c2(rp.c.t)] });
 }
 
 // ============================================================ VR body controls: gestures, arm run, flapping, buttons
@@ -5338,6 +6679,8 @@ function updateVR(dt) {
         if (side === 'left' && edge(4)) startCreature();
         if (side === 'left' && edge(5)) teleportHome();
         if (edge(3)) tryJump(); // thumbstick click = jump
+        // right hand down at your hip + squeeze = use the item on your belt
+        if (side === 'right' && edge(1) && t > (G.runUntil || 0) && h.grip.position.y < camera.position.y - 0.55) { useItem(save.quick); buzz('right', 0.5, 60); }
       }
       h.btn = pressed;
       const ax = gp.axes.length >= 4 ? [gp.axes[2], gp.axes[3]] : [gp.axes[0] || 0, gp.axes[1] || 0];
@@ -5464,6 +6807,7 @@ window.addEventListener('keydown', (e) => {
   const o = headWorld();
   const d = camera.getWorldDirection(new V3());
   if (e.code === 'KeyE') power3();
+  if (e.code === 'KeyQ' && !e.repeat) useItem(save.quick);
   if (e.code === 'KeyT') startTitan();
   if (e.code === 'KeyZ') startCreature();
   if (e.code === 'KeyM' && net.mode === 'friends') setMic(!me.mic);
@@ -5532,11 +6876,12 @@ function physics(dt) {
   // gravity and ground
   const h = headWorld();
   const g = groundAt(h.x, h.z);
+  const deep = h.z > RIFT_EDGE ? 2.8 : 1.5; // dashing into the hill in the Rift puts you on top of it, not through it
   if (me.flying) {
     me.vy *= 0.92;
     rig.position.y = Math.max(g === null ? -30 : g, rig.position.y + me.vy * dt);
     me.grounded = false;
-  } else if (g !== null && me.vy <= 0 && rig.position.y <= g + 0.05 && rig.position.y > g - 1.5) {
+  } else if (g !== null && me.vy <= 0 && rig.position.y <= g + 0.05 && rig.position.y > g - deep) {
     rig.position.y = g;
     me.vy = 0;
     me.grounded = true;
@@ -5544,14 +6889,17 @@ function physics(dt) {
     me.vy -= 18 * dt;
     rig.position.y += me.vy * dt;
     me.grounded = false;
-    if (g !== null && rig.position.y < g && rig.position.y > g - 1.5) {
+    if (g !== null && rig.position.y < g && rig.position.y > g - deep) {
       if (me.vy < -5) buzzBoth(Math.min(0.6, -me.vy * 0.05), 50); // landing thump
       rig.position.y = g;
       me.vy = 0;
       me.grounded = true;
     }
   }
-  if (rig.position.y < -25) {
+  if (rig.position.y < -25 && inRift) {
+    if (me.lastHitBy && t < me.lastHitBy.t + 8) riftKO();
+    else { riftSpawn(); flashFade(0x8a3dff); toast('You fell off! Back in the arena'); }
+  } else if (rig.position.y < -25) {
     hurt(20);
     teleportHome(true);
     toast('You fell! Back to the Shrine');
@@ -5569,7 +6917,11 @@ function physics(dt) {
   if (altarOrb.position.distanceTo(body) < 1.4 || (hands.right && hands.right.grip.getWorldPosition(new V3()).distanceTo(altarOrb.position) < 0.45)) {
     if (!me.altarCool || t > me.altarCool) {
       me.altarCool = t + 2;
-      roll();
+      if (!me.core) {
+        menu('bundle', { id: 'starter' });
+        if (desktopMode) toggleDesktopMenu(true);
+        toast('Get the Starter Bundle first: it has 3 cores!', 4);
+      } else roll();
     }
   }
   if (t > (me.regenAt || 0)) {
@@ -5584,15 +6936,17 @@ function physics(dt) {
     me.history.unshift({ t, x: f.x, y: f.y, z: f.z });
     if (me.history.length > 40) me.history.pop();
   }
+  updateRift(dt, t);
+  if (inRift) return;
   checkTradeTable(t, body);
   // Fusion Altar: touch it (or walk into it) to open the fusion menu
   const fo = fusionOrb.position.clone().setY(1.5);
   if (fo.distanceTo(body) < 1.4 || (hands.right && hands.right.grip.getWorldPosition(new V3()).distanceTo(fo) < 0.6)) {
     if (!me.fuseCool || t > me.fuseCool) {
       me.fuseCool = t + 3;
-      menu('fusion');
+      menu('bundles', { p: 0 });
       if (desktopMode) toggleDesktopMenu(true);
-      toast('Fusion Altar: pick a fusion on your wrist menu', 3);
+      toast('Pick a core bundle on your wrist menu', 3);
     }
   }
 }
@@ -5609,9 +6963,10 @@ function updateHud(dt) {
   toastSprite.sprite.visible = false;
   const where = net.mode === 'friends' ? 'Room ' + net.code + (me.mic ? ' · 🎤 on' : ' · 🔇 off') : net.mode === 'public' ? 'Public lobby' : 'Solo';
   const msg = now() < toastUntil ? `<div style="color:#ffcd3c;font-size:18px;font-weight:700">${toastText}</div>` : '';
-  $('hud').innerHTML = `${msg}<b>${me.core}</b> ${me.admin ? '👑' : ''} · ❤ ${Math.round(me.hp)} · 🪙 ${me.coins}<br>${where} · ${net.players.size + 1} playing · Tab = menu`;
+  $('hud').innerHTML = `${msg}<b>${me.core || 'No core yet'}</b> ${me.admin ? '👑' : ''} · ❤ ${Math.round(me.hp)} ${me.shieldHp > 0 ? ' 🛡 ' + Math.ceil(me.shieldHp) : ''} · 🪙 ${me.coins}${save.quick ? ` · Q: ${ITEMS[save.quick].e} ×${me.items[save.quick] || 0}` : ''}<br>${inRift ? `⚔ Rift Realm ${me.kos || 0}/${PVP.winAt} KOs · ` : ''}${where} · ${net.players.size + 1} playing · Tab = menu`;
   if (desktopMenuOpen) drawDesktopMenu();
 }
+let frozen = false; // (tests only)
 function loop() {
   const t = now();
   const dt = Math.min(0.05, t - lastT);
@@ -5629,6 +6984,8 @@ function loop() {
     updateEvents(dt, now());
     updateMyPet(now());
     updateMyKing(now(), dt);
+    updateMyTrail(now());
+    updateModel(now());
     updateFusionOrb(now());
     playCoins(now());
     updateDamageNumbers();
@@ -5647,10 +7004,11 @@ function loop() {
   sky.position.copy(hw);
   renderer.render(scene, camera);
 }
-renderer.setAnimationLoop(loop);
+renderer.setAnimationLoop(() => { if (!frozen) loop(); });
 applyGfx();
 setTime('day');
 setHandColor();
+applyMyLook();
 drawWrist();
 
 // ============================================================ menu screen
@@ -5675,25 +7033,18 @@ $('btnSolo').onclick = () => { ac(); startSolo(); };
 $('btnHost').onclick = () => { ac(); hostFriends(); };
 $('btnJoin').onclick = () => { ac(); joinFriends($('codeInput').value); };
 $('btnPublic').onclick = () => { ac(); playPublic(); };
-async function sha256(text) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
 function showAdminBadge() {
   $('adminBadge').style.display = me.admin ? 'block' : 'none';
   $('adminRow').style.display = me.admin ? 'none' : 'flex';
 }
+$('btnLock').onclick = () => lockBoss();
 $('btnAdmin').onclick = async () => {
-  const code = $('adminInput').value.trim().toUpperCase();
+  const code = $('adminInput').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (!code) return;
-  if ((await sha256('eotf-admin:' + code)) === ADMIN_HASH) {
-    me.admin = save.admin = true;
-    for (const n of CORE_NAMES) me.owned.add(n);
-    me.core = 'Admin Core';
-    persist();
-    setHandColor();
-    showAdminBadge();
-    setStatus('👑 Admin unlocked!');
+  setStatus('Checking...');
+  if (await unlockBoss(code)) {
+    setStatus('👑 Welcome back, Greyson!');
+    setTimeout(() => location.reload(), 700);
   } else setStatus('That code is not right.');
 };
 showAdminBadge();
@@ -5725,9 +7076,10 @@ $('btnScreen').onclick = () => {
 function arrive() {
   if (me.arrived) return;
   me.arrived = true;
-  if (me.admin) { kingEntrance(me.name); net.send({ t: 'king', name: me.name }); }
+  if (me.admin) kingEntrance(me.name);
+  if (!me.core) setTimeout(() => toast(`Welcome! You have ${me.coins} coins: open the Shop and get the Starter Bundle`, 8), 3200);
   checkCollector();
   if (chestReady()) setTimeout(() => toast('🎁 Your daily chest is ready (wrist > Book)', 4), 4000);
 }
 // for automated tests
-window.__eotf = { onMessage, tryJump, fpArm, updateMyArms, onMobAct, mobArc, addPlayer, gfx, applyGfx, MOBS, activePowers, tradeTable, G, BUNDLES, CORES, POWERS, castPower, doPower, quest, save, ev, startEvent, adminEvent, travelTo, PLACES, fuse, openChest, kingEntrance, aim: (x, y, z) => { const h = headWorld(); const dx = x - h.x; const dz = z - h.z; yaw = Math.atan2(-dx, -dz); pitch = Math.atan2(y - h.y, Math.hypot(dx, dz)); }, BOSSES, spawnBoss, raid, music, onBossFx, hitEnemy, damageEnemy, scene, banner, hazards, adminSpawnBoss, adminStartRaid, renderer, me, net, enemies, hands, TUNE, power1, power3, startTitan, startCreature, roll, menu, wrist, pressAt, groundAt, rig, camera, setTime };
+window.__eotf = { _h: hurt, applyMyLook, onMessage, tryJump, fpArm, updateMyArms, onMobAct, mobArc, addPlayer, gfx, applyGfx, MOBS, activePowers, tradeTable, G, BUNDLES, CORES, POWERS, castPower, doPower, quest, save, ev, startEvent, adminEvent, travelTo, PLACES, openChest, kingEntrance, ITEMS, COSMETICS, PVP, RIFT, PORTAL, WARDROBE, bots, useItem, buyItem, buyBundle, buyLook, wearLook, hasBundle, equip, enterRift, leaveRift, hitFoe, updateRift, riftPads, unlockBoss, lockBoss, sendTrade, answerTrade, adminGive, freeze: (v) => { frozen = v; }, step: loop, get inRift() { return inRift; }, aim: (x, y, z) => { const h = headWorld(); const dx = x - h.x; const dz = z - h.z; yaw = Math.atan2(-dx, -dz); pitch = Math.atan2(y - h.y, Math.hypot(dx, dz)); }, BOSSES, spawnBoss, raid, music, onBossFx, hitEnemy, damageEnemy, scene, banner, hazards, adminSpawnBoss, adminStartRaid, renderer, me, net, enemies, hands, TUNE, power1, power3, startTitan, startCreature, roll, menu, wrist, pressAt, groundAt, rig, camera, setTime };
