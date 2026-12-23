@@ -3,11 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>Elements of the Forgotten VR</title>
+<title>Elements of the Forgotten VR: Free VR Game for Meta Quest, No Download</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <meta name="copyright" content="(c) 2026 Forgotten VR. Game idea and design by Greyson. All rights reserved.">
-<meta name="description" content="Play free in your browser or on a Meta Quest: elemental cores, bosses, friends, and a giant you can climb.">
+<meta name="description" content="Play Elements of the Forgotten free in your Meta Quest browser or on a computer. No download. Collect 21 elemental cores, beat giant bosses with friends, and climb inside a giant.">
+<link rel="canonical" href="https://forgottenvr.github.io/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Elements of the Forgotten VR">
+<meta property="og:title" content="Elements of the Forgotten VR: play free in your browser">
+<meta property="og:description" content="Beat giant bosses with friends, become a Titan, and climb inside a giant. No download.">
+<meta property="og:url" content="https://forgottenvr.github.io/">
+<meta property="og:image" content="https://forgottenvr.github.io/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A giant armored king with gold wings looking down, with the words Elements of the Forgotten">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": ["VideoGame", "WebApplication"], "name": "Elements of the Forgotten VR", "alternateName": ["Elements of the Forgotten", "Forgotten VR"], "url": "https://forgottenvr.github.io/", "image": "https://forgottenvr.github.io/img/share.jpg", "screenshot": ["https://forgottenvr.github.io/img/giant-greyson-islands.jpg", "https://forgottenvr.github.io/img/inside-the-giant.jpg"], "description": "Play Elements of the Forgotten free in your Meta Quest browser or on a computer. No download. Collect 21 elemental cores, beat giant bosses with friends, and climb inside a giant.", "genre": ["Action", "Adventure"], "gamePlatform": ["Meta Quest", "Web browser", "PC"], "applicationCategory": "GameApplication", "operatingSystem": "Meta Horizon OS, Windows, macOS", "playMode": ["SinglePlayer", "MultiPlayer", "CoOp"], "numberOfPlayers": {"@type": "QuantitativeValue", "minValue": 1, "maxValue": 8}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
 <meta name="theme-color" content="#120a26">
 <style>
   :root { --bg:#0c0720; --panel:#1b1238; --line:#4b3a86; --text:#f3eefe; --muted:#b9acd9; --gold:#ffcd3c; --purple:#aa78ff; }
@@ -27,6 +39,8 @@
   button.gold { background:linear-gradient(180deg,#ffcd3c,#e09a00); color:#2a1700; border-color:#ffe08a; }
   button.small { font-size:15px; padding:10px; flex:0 0 auto; }
   input { font:inherit; font-size:22px; padding:14px; border-radius:14px; border:2px solid var(--line); background:#120a26; color:var(--text); text-transform:uppercase; letter-spacing:4px; text-align:center; }
+  .linkbtn { font-weight:700; font-size:15px; padding:10px; border-radius:14px; border:2px solid var(--line); background:#2c1d5c; color:var(--text); text-align:center; text-decoration:none; }
+  .linkbtn:hover { border-color:var(--purple); }
   .name { font-size:20px; text-align:center; padding:12px; border-radius:14px; background:#120a26; border:2px solid var(--line); }
   .note { color:var(--muted); font-size:14px; text-align:center; margin-top:14px; line-height:1.45; }
   #status { min-height:24px; text-align:center; color:var(--gold); margin-top:12px; font-weight:600; }
@@ -64,6 +78,7 @@
       </div>
       <div class="row"><button id="btnSolo">🎮 Play solo</button></div>
       <div id="status"></div>
+      <div class="row"><button class="small" id="btnShare" style="flex:1">🔗 Share this game</button><a class="linkbtn" href="how-to-play.html">📖 How to play</a></div>
       <p class="note">Voice chat is only in friends rooms. Public lobbies are play-only.<br>
         Tap a player's name tag to mute them. Your mic button is on your left wrist.</p>
       <div class="row" id="adminRow">
@@ -77,6 +92,7 @@
       <div class="sub" id="lobbyTitle">Friends room</div>
       <div class="code" id="lobbyCode"></div>
       <p class="sub" id="lobbyNote">Tell your friends this code.</p>
+      <div class="row" id="inviteRow" style="display:none"><button class="small" id="btnInvite" style="flex:1">🔗 Send your friends an invite link</button></div>
       <div class="row"><button class="gold" id="btnVR">🥽 Enter VR</button></div>
       <div class="row"><button id="btnScreen">🖥️ Play on screen</button></div>
       <p class="note">On screen: WASD to move, mouse to look, click = power 1, right click = power 2,<br>
@@ -88,7 +104,8 @@
   </div>
 </div>
 
+<noscript><p style="position:fixed;bottom:0;z-index:9">This game needs JavaScript turned on.</p></noscript>
 <script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/game.js?v=12"></script>
+<script type="module" src="js/game.js?v=13"></script>
 </body>
 </html>
