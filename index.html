@@ -62,7 +62,7 @@
 
 <div id="menu">
   <div class="card">
-    <h1 id="title" style="user-select:none;-webkit-user-select:none">Elements of the <span>Forgotten</span></h1>
+    <h1>Elements of the <span>Forgotten</span></h1>
     <p class="sub">VR edition · Game idea and design by Greyson<br><span style="font-size:12px;opacity:.75">© 2026 Forgotten VR · All rights reserved</span></p>
 
     <div id="start">
@@ -73,7 +73,7 @@
       <div class="row"><button class="main" id="btnPublic">🌍 Play public lobby</button></div>
       <div class="row"><button id="btnHost">👥 Make a friends room</button></div>
       <div class="row">
-        <input id="codeInput" maxlength="4" placeholder="CODE" autocomplete="off">
+        <input id="codeInput" maxlength="16" placeholder="CODE" autocomplete="off">
         <button id="btnJoin">Join friends room</button>
       </div>
       <div class="row"><button id="btnSolo">🎮 Play solo</button></div>
@@ -81,10 +81,6 @@
       <div class="row"><button class="small" id="btnShare" style="flex:1">🔗 Share this game</button><a class="linkbtn" href="how-to-play.html">📖 How to play</a></div>
       <p class="note">Voice chat is only in friends rooms. Public lobbies are play-only.<br>
         Tap a player's name tag to mute them. Your mic button is on your left wrist.</p>
-      <div class="row" id="adminRow" style="display:none">
-        <input id="adminInput" maxlength="14" placeholder="..." aria-label="Text" autocomplete="off" style="font-size:16px;letter-spacing:2px;-webkit-text-security:disc">
-        <button class="small" id="btnAdmin">OK</button>
-      </div>
       <div id="adminBadge" class="note" style="display:none;color:#ffcd3c;font-weight:700">👑 Boss mode is on<br><button class="small" id="btnLock" style="margin-top:8px">🔒 Lock it (someone else is playing)</button></div>
     </div>
 
@@ -107,6 +103,6 @@
 
 <noscript><p style="position:fixed;bottom:0;z-index:9">This game needs JavaScript turned on.</p></noscript>
 <script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/game.js?v=15"></script>
+<script type="module" src="js/game.js?v=16"></script>
 </body>
 </html>
