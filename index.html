@@ -62,7 +62,7 @@
 
 <div id="menu">
   <div class="card">
-    <h1>Elements of the <span>Forgotten</span></h1>
+    <h1 id="title" style="user-select:none;-webkit-user-select:none">Elements of the <span>Forgotten</span></h1>
     <p class="sub">VR edition · Game idea and design by Greyson<br><span style="font-size:12px;opacity:.75">© 2026 Forgotten VR · All rights reserved</span></p>
 
     <div id="start">
@@ -81,11 +81,11 @@
       <div class="row"><button class="small" id="btnShare" style="flex:1">🔗 Share this game</button><a class="linkbtn" href="how-to-play.html">📖 How to play</a></div>
       <p class="note">Voice chat is only in friends rooms. Public lobbies are play-only.<br>
         Tap a player's name tag to mute them. Your mic button is on your left wrist.</p>
-      <div class="row" id="adminRow">
-        <input id="adminInput" maxlength="14" placeholder="GREYSON'S CODE" autocomplete="off" style="font-size:16px;letter-spacing:2px">
-        <button class="small" id="btnAdmin">🔑 Unlock</button>
+      <div class="row" id="adminRow" style="display:none">
+        <input id="adminInput" maxlength="14" placeholder="..." aria-label="Text" autocomplete="off" style="font-size:16px;letter-spacing:2px;-webkit-text-security:disc">
+        <button class="small" id="btnAdmin">OK</button>
       </div>
-      <div id="adminBadge" class="note" style="display:none;color:#ffcd3c;font-weight:700">👑 Greyson's game is open on this device<br><button class="small" id="btnLock" style="margin-top:8px">🔒 Lock it (someone else is playing)</button></div>
+      <div id="adminBadge" class="note" style="display:none;color:#ffcd3c;font-weight:700">👑 Boss mode is on<br><button class="small" id="btnLock" style="margin-top:8px">🔒 Lock it (someone else is playing)</button></div>
     </div>
 
     <div id="lobby">
@@ -96,7 +96,8 @@
       <div class="row"><button class="gold" id="btnVR">🥽 Enter VR</button></div>
       <div class="row"><button id="btnScreen">🖥️ Play on screen</button></div>
       <p class="note">On screen: WASD to move, mouse to look, click = power 1, right click = power 2,<br>
-        E = power 3, T = Titan, Z = creature, Space = jump, Q = use your item, G = switch guns (hold click to shoot), V = Speed Boots, Tab = menu, M = mute mic.<br>
+        E = power 3, T = Titan, Z = creature, Space = jump, Q = use your item, G = switch guns (hold click to shoot), V = Speed Gloves, Tab = menu, M = mute mic.<br>
+        In VR nobody has legs: push the ground with your hands to move, slap it to jump.<br>
         Climb Giant Greyson's arm to go inside him, where you can trade and fuse cores.<br>
         Walk into floating items and guns to pick them up.<br>
         The purple portal at the Shrine goes to the Rift Realm, where players can fight.</p>
@@ -106,6 +107,6 @@
 
 <noscript><p style="position:fixed;bottom:0;z-index:9">This game needs JavaScript turned on.</p></noscript>
 <script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/game.js?v=13"></script>
+<script type="module" src="js/game.js?v=14"></script>
 </body>
 </html>
