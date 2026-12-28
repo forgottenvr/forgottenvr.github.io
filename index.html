@@ -20,34 +20,39 @@
 <meta property="og:image:alt" content="A giant armored king with gold wings looking down, with the words Elements of the Forgotten">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": ["VideoGame", "WebApplication"], "name": "Elements of the Forgotten VR", "alternateName": ["Elements of the Forgotten", "Forgotten VR"], "url": "https://forgottenvr.github.io/", "image": "https://forgottenvr.github.io/img/share.jpg", "screenshot": ["https://forgottenvr.github.io/img/giant-greyson-islands.jpg", "https://forgottenvr.github.io/img/inside-the-giant.jpg"], "description": "Play Elements of the Forgotten free in your Meta Quest browser or on a computer. No download. Collect 21 elemental cores, beat giant bosses with friends, and climb inside a giant.", "genre": ["Action", "Adventure"], "gamePlatform": ["Meta Quest", "Web browser", "PC"], "applicationCategory": "GameApplication", "operatingSystem": "Meta Horizon OS, Windows, macOS", "playMode": ["SinglePlayer", "MultiPlayer", "CoOp"], "numberOfPlayers": {"@type": "QuantitativeValue", "minValue": 1, "maxValue": 8}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
-<meta name="theme-color" content="#120a26">
+<meta name="theme-color" content="#0d0f12">
 <style>
-  :root { --bg:#0c0720; --panel:#1b1238; --line:#4b3a86; --text:#f3eefe; --muted:#b9acd9; --gold:#ffcd3c; --purple:#aa78ff; }
+  :root { --bg:#0d0f12; --panel:#191716; --line:#5d4c33; --text:#efe8da; --muted:#b9ae9b; --gold:#dcb469; --purple:#c79a55; }
   * { box-sizing:border-box; }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; overflow:hidden; }
   #game { position:fixed; inset:0; }
-  #menu { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:radial-gradient(ellipse at 50% 30%, #2a1660 0%, #0c0720 70%); z-index:5; overflow:auto; padding:24px; }
-  .card { width:min(560px, 100%); background:rgba(27,18,56,.92); border:2px solid var(--line); border-radius:20px; padding:28px; box-shadow:0 0 60px rgba(170,120,255,.25); }
-  h1 { margin:0 0 4px; font-size:34px; letter-spacing:.5px; text-align:center; }
+  #menu { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:linear-gradient(180deg, rgba(8,9,11,.25) 0%, rgba(8,9,11,.55) 60%, rgba(8,9,11,.85) 100%), url(img/world.jpg) center / cover no-repeat #0d0f12; z-index:5; overflow:auto; padding:24px; }
+  .card { width:min(560px, 100%); background:rgba(20,18,17,.86); border:1px solid #8a6c3e; border-radius:8px; padding:28px; box-shadow:0 20px 70px rgba(0,0,0,.6), inset 0 0 0 5px rgba(20,18,17,.9), inset 0 0 0 6px rgba(138,108,62,.35); backdrop-filter:blur(6px); }
+  h1 { margin:0 0 6px; font-family:Georgia, 'Noto Serif', 'Times New Roman', serif; font-weight:600; font-size:36px; letter-spacing:1px; text-align:center; text-shadow:0 2px 10px #000; }
   h1 span { color:var(--gold); }
   .sub { text-align:center; color:var(--muted); margin:0 0 22px; }
   .row { display:flex; gap:10px; margin:10px 0; align-items:center; }
-  .row > * { flex:1; }
-  button { font:inherit; font-weight:700; font-size:20px; padding:16px; border-radius:14px; border:2px solid var(--line); background:#2c1d5c; color:var(--text); cursor:pointer; }
+  .row > * { flex:1; min-width:0; }
+  #btnJoin { flex:0 0 auto; white-space:nowrap; }
+  #codeInput { width:100%; }
+  @media (max-width:560px) { .row:has(#btnJoin) { flex-wrap:wrap; } #codeInput, #btnJoin { flex:1 0 100%; } }
+  @media (min-width:1000px) { #menu { justify-content:flex-end; padding-right:6vw; background-position:center, 22% 30%; } }
+  button { font:inherit; font-weight:700; font-size:20px; padding:16px; border-radius:6px; border:1px solid var(--line); background:linear-gradient(180deg,#3a3632,#282522); color:var(--text); cursor:pointer; }
   button:hover { border-color:var(--purple); }
-  button.main { background:linear-gradient(180deg,#8a4dff,#5b25d6); border-color:#b892ff; }
-  button.gold { background:linear-gradient(180deg,#ffcd3c,#e09a00); color:#2a1700; border-color:#ffe08a; }
+  button.main { background:linear-gradient(180deg,#8a5a24,#5d3a14); border-color:#c79a55; }
+  button.gold { background:linear-gradient(180deg,#d9b266,#a87a2e); color:#1d1205; border-color:#f0d598; }
   button.small { font-size:15px; padding:10px; flex:0 0 auto; }
-  input { font:inherit; font-size:22px; padding:14px; border-radius:14px; border:2px solid var(--line); background:#120a26; color:var(--text); text-transform:uppercase; letter-spacing:4px; text-align:center; }
-  .linkbtn { font-weight:700; font-size:15px; padding:10px; border-radius:14px; border:2px solid var(--line); background:#2c1d5c; color:var(--text); text-align:center; text-decoration:none; }
+  input { font:inherit; font-size:22px; padding:14px; border-radius:6px; border:1px solid var(--line); background:#121110; color:var(--text); text-transform:uppercase; letter-spacing:4px; text-align:center; }
+  .linkbtn { font-weight:700; font-size:15px; padding:10px; border-radius:6px; border:1px solid var(--line); background:linear-gradient(180deg,#3a3632,#282522); color:var(--text); text-align:center; text-decoration:none; }
   .linkbtn:hover { border-color:var(--purple); }
-  .name { font-size:20px; text-align:center; padding:12px; border-radius:14px; background:#120a26; border:2px solid var(--line); }
+  .name { font-size:20px; text-align:center; padding:12px; border-radius:6px; background:#121110; border:1px solid var(--line); }
   .note { color:var(--muted); font-size:14px; text-align:center; margin-top:14px; line-height:1.45; }
   #status { min-height:24px; text-align:center; color:var(--gold); margin-top:12px; font-weight:600; }
   #lobby { display:none; }
   .code { font-size:44px; font-weight:800; letter-spacing:10px; text-align:center; color:var(--gold); margin:6px 0 2px; }
   #hud { position:fixed; left:12px; bottom:12px; z-index:3; font-size:14px; color:#fff; text-shadow:0 1px 3px #000; pointer-events:none; display:none; line-height:1.5; }
   #cross { position:fixed; left:50%; top:50%; width:8px; height:8px; margin:-4px; border-radius:50%; background:#fff; opacity:.7; z-index:3; display:none; pointer-events:none; }
+  button:disabled { opacity:.45; cursor:default; }
   #hurt { position:fixed; inset:0; pointer-events:none; z-index:2; box-shadow:inset 0 0 120px rgba(255,0,0,0); transition:box-shadow .25s; }
 </style>
 <script type="importmap">
@@ -68,29 +73,29 @@
     <div id="start">
       <div class="row">
         <div class="name" id="playerName">Player</div>
-        <button class="small" id="reroll" title="New name">🎲 New name</button>
+        <button class="small" id="reroll" title="New name">New name</button>
       </div>
-      <div class="row"><button class="main" id="btnPublic">🌍 Play public lobby</button></div>
-      <div class="row"><button id="btnHost">👥 Make a friends room</button></div>
+      <div class="row"><button class="main" id="btnPublic">Play public lobby</button></div>
+      <div class="row"><button id="btnHost">Make a friends room</button></div>
       <div class="row">
         <input id="codeInput" maxlength="16" placeholder="CODE" autocomplete="off">
         <button id="btnJoin">Join friends room</button>
       </div>
-      <div class="row"><button id="btnSolo">🎮 Play solo</button></div>
-      <div id="status"></div>
-      <div class="row"><button class="small" id="btnShare" style="flex:1">🔗 Share this game</button><a class="linkbtn" href="how-to-play.html">📖 How to play</a></div>
+      <div class="row"><button id="btnSolo">Play solo</button></div>
+      <div id="status">Loading the world...</div>
+      <div class="row"><button class="small" id="btnShare" style="flex:1">Share this game</button><a class="linkbtn" href="how-to-play.html">How to play</a></div>
       <p class="note">Voice chat is only in friends rooms. Public lobbies are play-only.<br>
         Tap a player's name tag to mute them. Your mic button is on your left wrist.</p>
-      <div id="adminBadge" class="note" style="display:none;color:#ffcd3c;font-weight:700">👑 Boss mode is on<br><button class="small" id="btnLock" style="margin-top:8px">🔒 Lock it (someone else is playing)</button></div>
+      <div id="adminBadge" class="note" style="display:none;color:#ffcd3c;font-weight:700">Boss mode is on<br><button class="small" id="btnLock" style="margin-top:8px">Lock it (someone else is playing)</button></div>
     </div>
 
     <div id="lobby">
       <div class="sub" id="lobbyTitle">Friends room</div>
       <div class="code" id="lobbyCode"></div>
       <p class="sub" id="lobbyNote">Tell your friends this code.</p>
-      <div class="row" id="inviteRow" style="display:none"><button class="small" id="btnInvite" style="flex:1">🔗 Send your friends an invite link</button></div>
-      <div class="row"><button class="gold" id="btnVR">🥽 Enter VR</button></div>
-      <div class="row"><button id="btnScreen">🖥️ Play on screen</button></div>
+      <div class="row" id="inviteRow" style="display:none"><button class="small" id="btnInvite" style="flex:1">Send your friends an invite link</button></div>
+      <div class="row"><button class="gold" id="btnVR">Enter VR</button></div>
+      <div class="row"><button id="btnScreen">Play on screen</button></div>
       <p class="note">On screen: WASD to move, mouse to look, click = power 1, right click = power 2,<br>
         E = power 3, T = Titan, Z = creature, Space = jump, Q = use your item, G = switch guns (hold click to shoot), V = Speed Gloves, R = rope, X = ride a dragon or rip out a weak boss core, Tab = menu, M = mute mic.<br>
         In VR nobody has legs: push the ground with your hands to move, slap it to jump, squeeze to climb, click a thumbstick to rope.<br>
@@ -102,7 +107,8 @@
 </div>
 
 <noscript><p style="position:fixed;bottom:0;z-index:9">This game needs JavaScript turned on.</p></noscript>
+<script>for (const b of document.querySelectorAll("#start button")) b.disabled = true;</script>
 <script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/game.js?v=16"></script>
+<script type="module" src="js/game.js?v=17"></script>
 </body>
 </html>
